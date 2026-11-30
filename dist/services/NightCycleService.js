@@ -1,7 +1,33 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.NightCycleService = void 0;
+exports.NightCycleService = exports.NightCycleError = void 0;
 const models_1 = require("../models");
+const transitMatrix_1 = require("./transitMatrix");
+class NightCycleError extends Error {
+    statusCode;
+    constructor(statusCode, message) {
+        super(message);
+        this.statusCode = statusCode;
+        this.name = 'NightCycleError';
+    }
+}
+exports.NightCycleError = NightCycleError;
+function extractHavenRetainers(haven) {
+    if (!haven || haven.attributes == null)
+        return [];
+    let rawAttrs = haven.attributes;
+    if (typeof rawAttrs === 'string') {
+        try {
+            rawAttrs = JSON.parse(rawAttrs);
+        }
+        catch {
+            return [];
+        }
+    }
+    if (!rawAttrs || !Array.isArray(rawAttrs.retainers))
+        return [];
+    return rawAttrs.retainers.filter((item) => typeof item === 'string');
+}
 class NightCycleService {
     /**
      * Converte minutos gastos na noite (0 = 20:00, 600 = 06:00) para string de hora formatada "HH:mm".
@@ -35,67 +61,144 @@ class NightCycleService {
         return 600; // Dificuldade 10: 600 min (10 horas completas, atingindo 06:00 e disparando o Amanhecer/Alerta Solar)
     }
     /**
-     * Calcula o tempo de deslocamento entre dois bairros/locais no tempo de jogo.
+     * Calcula o tempo de deslocamento, distância viária e os 5 modais de transporte entre dois bairros.
      */
-    static async calculateTransit(fromLocationId, toLocationId) {
+    static async calculateTransit(fromLocationId, toLocationId, characterId) {
+        let currentNightMinutes = 0;
+        let hasDriverRetainer = false;
+        let resolvedFromId = fromLocationId;
+        if (characterId) {
+            const [character, haven] = await Promise.all([
+                models_1.CharacterVampire.findByPk(characterId),
+                models_1.CharacterHaven.findOne({ where: { characterId } })
+            ]);
+            if (character) {
+                currentNightMinutes = character.nightMinutesSpent || 0;
+                if (!resolvedFromId && character.currentLocationId) {
+                    resolvedFromId = character.currentLocationId;
+                }
+            }
+            const retainers = extractHavenRetainers(haven);
+            hasDriverRetainer = retainers.includes('ret_driver');
+        }
+        const currentHourFormatted = this.formatNightHour(currentNightMinutes);
+        const buildEnriched = (fromLocationName, toLocationName, transitMinutesInGame, isSameDistrict, isSameZone) => {
+            const distanceKm = (0, transitMatrix_1.calculateRoadDistanceKm)(fromLocationName, toLocationName, isSameDistrict, isSameZone);
+            const modes = (0, transitMatrix_1.computeTransitModes)(distanceKm, currentNightMinutes, hasDriverRetainer);
+            const recommendedModeId = distanceKm < 2.2 ? 'walk' : 'transit';
+            return {
+                fromLocationName,
+                toLocationName,
+                transitMinutesInGame,
+                isSameDistrict,
+                isSameZone,
+                distanceKm,
+                currentNightMinutes,
+                currentHourFormatted,
+                modes,
+                recommendedModeId
+            };
+        };
         if (!toLocationId) {
-            return {
-                fromLocationName: 'Desconhecido',
-                toLocationName: 'Desconhecido',
-                transitMinutesInGame: 10,
-                isSameDistrict: true,
-                isSameZone: true
-            };
+            return buildEnriched('Desconhecido', 'Desconhecido', 10, true, true);
         }
-        if (!fromLocationId || fromLocationId === toLocationId) {
+        if (!resolvedFromId || resolvedFromId === toLocationId) {
             const loc = await models_1.DefinitionLocation.findByPk(toLocationId);
-            return {
-                fromLocationName: loc?.name || 'Local Atual',
-                toLocationName: loc?.name || 'Local de Destino',
-                transitMinutesInGame: 10,
-                isSameDistrict: true,
-                isSameZone: true
-            };
+            const name = loc?.name || 'Local de Destino';
+            return buildEnriched(loc?.name || 'Local Atual', name, 10, true, true);
         }
-        const fromLoc = await models_1.DefinitionLocation.findByPk(fromLocationId);
-        const toLoc = await models_1.DefinitionLocation.findByPk(toLocationId);
+        const [fromLoc, toLoc] = await Promise.all([
+            models_1.DefinitionLocation.findByPk(resolvedFromId),
+            models_1.DefinitionLocation.findByPk(toLocationId)
+        ]);
         if (!fromLoc || !toLoc) {
-            return {
-                fromLocationName: fromLoc?.name || 'Local de Partida',
-                toLocationName: toLoc?.name || 'Local de Destino',
-                transitMinutesInGame: 20,
-                isSameDistrict: false,
-                isSameZone: false
-            };
+            return buildEnriched(fromLoc?.name || 'Local de Partida', toLoc?.name || 'Local de Destino', 20, false, false);
         }
-        // Mesmo Bairro
         if (fromLoc.id === toLoc.id) {
-            return {
-                fromLocationName: fromLoc.name,
-                toLocationName: toLoc.name,
-                transitMinutesInGame: 10,
-                isSameDistrict: true,
-                isSameZone: true
-            };
+            return buildEnriched(fromLoc.name, toLoc.name, 10, true, true);
         }
-        // Mesma Zona (mesmo parentId)
         if (fromLoc.parentId && toLoc.parentId && fromLoc.parentId === toLoc.parentId) {
-            return {
-                fromLocationName: fromLoc.name,
-                toLocationName: toLoc.name,
-                transitMinutesInGame: 20,
-                isSameDistrict: false,
-                isSameZone: true
-            };
+            return buildEnriched(fromLoc.name, toLoc.name, 20, false, true);
         }
-        // Zonas Diferentes
-        // Distâncias conhecidas entre Zonas em Nocturna (Centro, Oeste, Sul, Leste, Norte)
+        return buildEnriched(fromLoc.name, toLoc.name, 40, false, false);
+    }
+    /**
+     * Executa viagem ponto A -> ponto B com autoridade de servidor (tempo, distância, saldo e Motorista Ghoul).
+     */
+    static async executeTravel(characterId, toLocationId, modeId) {
+        if (!(0, transitMatrix_1.isValidTransitModeId)(modeId)) {
+            throw new NightCycleError(400, 'Meio de transporte inválido.');
+        }
+        const [character, targetLocation] = await Promise.all([
+            models_1.CharacterVampire.findByPk(characterId),
+            models_1.DefinitionLocation.findByPk(toLocationId)
+        ]);
+        if (!character) {
+            throw new NightCycleError(404, 'Personagem não encontrado.');
+        }
+        if (!targetLocation || targetLocation.level !== 3) {
+            throw new NightCycleError(404, 'Bairro de destino não encontrado.');
+        }
+        if ((character.nightMinutesSpent || 0) >= 600) {
+            if (!character.isRestingInHaven) {
+                throw new NightCycleError(400, 'O Sol já raiou em Nocturna (06:00)! Use um Abrigo Temporário ou o Retorno de Emergência ao Refúgio.');
+            }
+            throw new NightCycleError(400, 'Ainda é dia em Nocturna (06:00). Desperte para uma Nova Noite antes de sair às ruas.');
+        }
+        const activeMission = await models_1.CharacterActiveMission.findOne({
+            where: { characterId, status: 'IN_PROGRESS' }
+        });
+        if (activeMission) {
+            throw new NightCycleError(400, 'Você possui uma operação em andamento. Conclua ou cancele a operação antes de se deslocar.');
+        }
+        const transit = await this.calculateTransit(character.currentLocationId || null, toLocationId, characterId);
+        const modes = transit.modes || [];
+        const selectedMode = modes.find((m) => m.id === modeId);
+        if (!selectedMode) {
+            throw new NightCycleError(400, 'Modal de transporte indisponível para esta rota.');
+        }
+        if (!selectedMode.unlocked) {
+            throw new NightCycleError(403, selectedMode.lockedReason || 'Meio de transporte bloqueado para este personagem.');
+        }
+        const currentMoney = character.money || 0;
+        if (currentMoney < selectedMode.cost) {
+            throw new NightCycleError(400, `Saldo insuficiente para viajar de ${selectedMode.label} (necessário R$ ${selectedMode.cost}, saldo R$ ${currentMoney}).`);
+        }
+        const distanceKm = transit.distanceKm ?? 0;
+        if (!transit.isSameDistrict) {
+            character.money = Math.max(0, currentMoney - selectedMode.cost);
+            character.nightMinutesSpent = (character.nightMinutesSpent || 0) + selectedMode.minutes;
+            character.currentLocationId = toLocationId;
+            character.isRestingInHaven = false;
+            character.emergencyHavenType = 'NONE';
+            await character.save();
+        }
+        else if (!character.currentLocationId) {
+            character.currentLocationId = toLocationId;
+            character.isRestingInHaven = false;
+            await character.save();
+        }
+        const isSunHazardTriggered = (character.nightMinutesSpent || 0) >= 600 && !character.isRestingInHaven;
+        const nightStatus = await this.getNightStatus(characterId);
+        const message = transit.isSameDistrict
+            ? `Você já se encontra em ${targetLocation.name}.`
+            : `Deslocamento concluído até ${targetLocation.name} (${selectedMode.label}, +${selectedMode.minutes} min${selectedMode.cost > 0 ? `, -R$ ${selectedMode.cost}` : ''}).`;
         return {
-            fromLocationName: fromLoc.name,
-            toLocationName: toLoc.name,
-            transitMinutesInGame: 40,
-            isSameDistrict: false,
-            isSameZone: false
+            success: true,
+            message,
+            travel: {
+                fromLocationName: transit.fromLocationName,
+                toLocationName: targetLocation.name,
+                distanceKm,
+                modeId: selectedMode.id,
+                modeLabel: selectedMode.label,
+                minutesSpent: transit.isSameDistrict ? 0 : selectedMode.minutes,
+                costSpent: transit.isSameDistrict ? 0 : selectedMode.cost,
+                arrivalHourFormatted: nightStatus.currentHourFormatted,
+                isSunHazardTriggered
+            },
+            nightStatus,
+            characterMoney: character.money
         };
     }
     /**

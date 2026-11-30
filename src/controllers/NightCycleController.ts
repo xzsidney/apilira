@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { NightCycleService } from '../services/NightCycleService';
+import { NightCycleError, NightCycleService } from '../services/NightCycleService';
 
 export const getNightStatus = async (req: Request, res: Response) => {
   try {
@@ -16,12 +16,42 @@ export const getNightStatus = async (req: Request, res: Response) => {
 
 export const calculateTransit = async (req: Request, res: Response) => {
   try {
-    const { fromLocationId, toLocationId } = req.body;
-    const transit = await NightCycleService.calculateTransit(fromLocationId, toLocationId);
+    const { fromLocationId, toLocationId, characterId } = req.body;
+    const transit = await NightCycleService.calculateTransit(
+      fromLocationId,
+      toLocationId,
+      characterId ? String(characterId) : undefined
+    );
     return res.status(200).json(transit);
   } catch (error: any) {
     console.error('Erro ao calcular trânsito:', error);
     return res.status(500).json({ error: error.message || 'Erro ao calcular trânsito' });
+  }
+};
+
+export const travelToDistrict = async (req: Request, res: Response) => {
+  try {
+    const { characterId } = req.params;
+    const { toLocationId, modeId } = req.body;
+
+    if (!characterId || !toLocationId || !modeId) {
+      return res.status(400).json({
+        error: 'characterId, toLocationId e modeId são obrigatórios'
+      });
+    }
+
+    const result = await NightCycleService.executeTravel(
+      characterId,
+      String(toLocationId),
+      modeId
+    );
+    return res.status(200).json(result);
+  } catch (error: any) {
+    if (error instanceof NightCycleError) {
+      return res.status(error.statusCode).json({ error: error.message });
+    }
+    console.error('Erro ao realizar deslocamento:', error);
+    return res.status(500).json({ error: error.message || 'Erro ao realizar deslocamento' });
   }
 };
 

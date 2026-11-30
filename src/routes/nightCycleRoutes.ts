@@ -7,13 +7,16 @@ import {
   applySunDamage,
   returnToHaven,
   bookHotelRoom,
-  sewerRatHunt
+  sewerRatHunt,
+  travelToDistrict
 } from '../controllers/NightCycleController';
+import { authMiddleware } from '../middlewares/authMiddleware';
 
 const router = Router();
 
 router.get('/:characterId/status', getNightStatus);
 router.post('/transit', calculateTransit);
+router.post('/:characterId/travel', authMiddleware, travelToDistrict);
 router.post('/:characterId/awaken', awakenNewNight);
 router.post('/:characterId/shelter', takeShelter);
 router.post('/:characterId/sun-damage', applySunDamage);

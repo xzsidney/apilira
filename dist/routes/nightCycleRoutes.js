@@ -2,9 +2,11 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
 const NightCycleController_1 = require("../controllers/NightCycleController");
+const authMiddleware_1 = require("../middlewares/authMiddleware");
 const router = (0, express_1.Router)();
 router.get('/:characterId/status', NightCycleController_1.getNightStatus);
 router.post('/transit', NightCycleController_1.calculateTransit);
+router.post('/:characterId/travel', authMiddleware_1.authMiddleware, NightCycleController_1.travelToDistrict);
 router.post('/:characterId/awaken', NightCycleController_1.awakenNewNight);
 router.post('/:characterId/shelter', NightCycleController_1.takeShelter);
 router.post('/:characterId/sun-damage', NightCycleController_1.applySunDamage);
