@@ -1,8 +1,10 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.startReconMission = exports.discoverLocation = exports.exploreLocation = exports.getRadarLocations = void 0;
+exports.startExploreRun = exports.startReconMission = exports.discoverLocation = exports.exploreLocation = exports.getRadarLocations = void 0;
 const index_1 = require("../models/index");
+const sequelize_1 = require("sequelize");
 const NightCycleService_1 = require("../services/NightCycleService");
+const districtExplorationService_1 = require("../services/districtExplorationService");
 const getRadarLocations = async (req, res) => {
     try {
         const { characterId } = req.query;
@@ -38,8 +40,9 @@ const getRadarLocations = async (req, res) => {
                     await index_1.CharacterKnownLocation.bulkCreate(initialDiscoveries, { ignoreDuplicates: true });
                 }
             }
-            // Busca todas as missões cadastradas
+            // Busca todas as missões cadastradas (excluindo missões técnicas de RECON/EXPLORE)
             const allMissions = await index_1.DefinitionMissionIdle.findAll({
+                where: { category: { [sequelize_1.Op.notIn]: ['RECON', 'EXPLORE'] } },
                 include: [{ model: index_1.DefinitionMissionIdleAction, as: 'Actions' }]
             });
             // Busca as zonas (level 2) com seus bairros (children)
@@ -370,3 +373,19 @@ const startReconMission = async (req, res) => {
     }
 };
 exports.startReconMission = startReconMission;
+const startExploreRun = async (req, res) => {
+    try {
+        const { locationId } = req.params;
+        const { characterId } = req.body;
+        const result = await (0, districtExplorationService_1.startDistrictExploration)(String(characterId || ''), String(locationId || ''));
+        return res.status(201).json(result);
+    }
+    catch (error) {
+        if (error instanceof districtExplorationService_1.ExplorationError) {
+            return res.status(error.statusCode).json({ error: error.message });
+        }
+        console.error('Erro ao iniciar exploração surpresa:', error);
+        return res.status(500).json({ error: 'Erro interno ao iniciar exploração surpresa' });
+    }
+};
+exports.startExploreRun = startExploreRun;

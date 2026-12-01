@@ -13,6 +13,7 @@ import {
 } from '../models/index';
 import { Op } from 'sequelize';
 import { NightCycleService } from '../services/NightCycleService';
+import { ExplorationError, startDistrictExploration } from '../services/districtExplorationService';
 
 export const getRadarLocations = async (req: Request, res: Response) => {
   try {
@@ -55,8 +56,9 @@ export const getRadarLocations = async (req: Request, res: Response) => {
         }
       }
 
-      // Busca todas as missões cadastradas
+      // Busca todas as missões cadastradas (excluindo missões técnicas de RECON/EXPLORE)
       const allMissions = await DefinitionMissionIdle.findAll({
+        where: { category: { [Op.notIn]: ['RECON', 'EXPLORE'] } },
         include: [{ model: DefinitionMissionIdleAction, as: 'Actions' }]
       });
 
@@ -425,5 +427,21 @@ export const startReconMission = async (req: Request, res: Response) => {
   } catch (error) {
     console.error('Erro ao iniciar missão de reconhecimento:', error);
     return res.status(500).json({ error: 'Erro interno ao iniciar reconhecimento' });
+  }
+};
+
+export const startExploreRun = async (req: Request, res: Response) => {
+  try {
+    const { locationId } = req.params;
+    const { characterId } = req.body;
+
+    const result = await startDistrictExploration(String(characterId || ''), String(locationId || ''));
+    return res.status(201).json(result);
+  } catch (error: any) {
+    if (error instanceof ExplorationError) {
+      return res.status(error.statusCode).json({ error: error.message });
+    }
+    console.error('Erro ao iniciar exploração surpresa:', error);
+    return res.status(500).json({ error: 'Erro interno ao iniciar exploração surpresa' });
   }
 };

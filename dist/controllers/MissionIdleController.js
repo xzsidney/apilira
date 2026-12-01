@@ -2,14 +2,41 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.resolveMission = exports.startMission = exports.getActiveMission = exports.cancelMission = exports.listAvailableMissions = void 0;
 const models_1 = require("../models");
+const sequelize_1 = require("sequelize");
 const CharacterService_1 = require("../services/CharacterService");
 const NightCycleService_1 = require("../services/NightCycleService");
+const weatherService_1 = require("../services/weatherService");
+const missionRequirementsService_1 = require("../services/missionRequirementsService");
+function inferStepEntity(action, missionDef) {
+    const raw = (0, missionRequirementsService_1.normalizeTextKey)(`${action?.name || ''} ${action?.description || ''} ${missionDef?.category || ''}`);
+    if (/(clube|boate)/.test(raw))
+        return { entityType: 'building', buildingLabel: 'CLUBE' };
+    if (/(galpao|armazem|deposito)/.test(raw))
+        return { entityType: 'building', buildingLabel: 'GALPÃO' };
+    if (/(escritorio|sede|banco)/.test(raw))
+        return { entityType: 'building', buildingLabel: 'ESCRITÓRIO' };
+    if (/(infiltr|cofre|predio|mansao|bar)/.test(raw))
+        return { entityType: 'building', buildingLabel: 'PRÉDIO' };
+    if (/(chantag|coquetel|contato|informant|interrog|suborn|negoci|persuad|boato|conversa|reuniao)/.test(raw)) {
+        return { entityType: 'informant', dialogueSnippet: 'Temos um assunto delicado para tratar...' };
+    }
+    if (/(hack|sistema|camera|terminal|dados|rede|computador|servidor)/.test(raw)) {
+        return { entityType: 'terminal' };
+    }
+    if (/(guarda|vigia|seguranca|patrulha|policia|bouncer|escolta)/.test(raw)) {
+        return { entityType: 'guard' };
+    }
+    return { entityType: 'victim' };
+}
 const listAvailableMissions = async (req, res) => {
     try {
-        const { category } = req.query;
+        const { category, characterId, discoveredOnly } = req.query;
         const whereClause = {};
-        if (category) {
+        if (category && category !== 'RECON' && category !== 'EXPLORE') {
             whereClause.category = category;
+        }
+        else {
+            whereClause.category = { [sequelize_1.Op.notIn]: ['RECON', 'EXPLORE'] };
         }
         const missions = await models_1.DefinitionMissionIdle.findAll({
             where: whereClause,
@@ -21,7 +48,31 @@ const listAvailableMissions = async (req, res) => {
                 }
             ]
         });
-        return res.status(200).json(missions);
+        if (!characterId) {
+            const districts = await models_1.DefinitionLocation.findAll({ where: { level: 3 }, attributes: ['id', 'name'] });
+            const locMap = new Map(districts.map((d) => [String(d.id), String(d.name)]));
+            const plain = missions.map((m) => {
+                const json = m.toJSON();
+                json.locationName = json.locationId ? locMap.get(String(json.locationId)) || null : null;
+                return json;
+            });
+            return res.status(200).json(plain);
+        }
+        const allMissionsForChain = await models_1.DefinitionMissionIdle.findAll({
+            where: { category: { [sequelize_1.Op.notIn]: ['RECON', 'EXPLORE'] } },
+            attributes: ['id', 'title', 'locationId', 'category', 'baseDifficulty', 'allowedRequirements'],
+        });
+        const context = await (0, missionRequirementsService_1.loadProgressionContext)(String(characterId), allMissionsForChain);
+        let enriched = missions.map((m) => {
+            const json = m.toJSON();
+            json.locationName = json.locationId ? context.locationNames.get(String(json.locationId)) || null : null;
+            json.progression = (0, missionRequirementsService_1.evaluateMissionProgression)(json, context);
+            return json;
+        });
+        if (String(discoveredOnly) === 'true') {
+            enriched = enriched.filter((m) => m.locationId && context.discoveredLocationIds.has(String(m.locationId)));
+        }
+        return res.status(200).json(enriched);
     }
     catch (error) {
         console.error('Error fetching idle missions:', error);
@@ -108,6 +159,8 @@ const getActiveMission = async (req, res) => {
                 }
                 responseMission.currentReport = {
                     title: fullReport.title,
+                    weather: fullReport.weather,
+                    isExploration: Boolean(fullReport.isExploration),
                     steps: timelineSteps,
                     isSuccess: null,
                     finalChanges: []
@@ -135,7 +188,11 @@ const getActiveMission = async (req, res) => {
                             passed: rawStep.passed,
                             rolls: rawStep.rolls,
                             successes: rawStep.successes,
-                            narrative: rawStep.narrative
+                            narrative: rawStep.narrative,
+                            entityType: rawStep.entityType,
+                            buildingLabel: rawStep.buildingLabel,
+                            dialogueSnippet: rawStep.dialogueSnippet,
+                            outcomeBadge: rawStep.outcomeBadge,
                         });
                     }
                     else if (now >= stepStartTime) {
@@ -144,7 +201,10 @@ const getActiveMission = async (req, res) => {
                             actionName: rawStep.actionName,
                             pool: rawStep.pool,
                             status: 'IN_PROGRESS',
-                            narrative: 'O vampiro está atuando nas sombras desta etapa... Avaliando instintos e perícias.'
+                            narrative: 'O vampiro está atuando nas sombras desta etapa... Avaliando instintos e perícias.',
+                            entityType: rawStep.entityType,
+                            buildingLabel: rawStep.buildingLabel,
+                            dialogueSnippet: rawStep.dialogueSnippet,
                         });
                     }
                     else {
@@ -159,6 +219,8 @@ const getActiveMission = async (req, res) => {
                 }
                 responseMission.currentReport = {
                     title: fullReport.title,
+                    weather: fullReport.weather,
+                    isExploration: Boolean(fullReport.isExploration),
                     steps: timelineSteps,
                     isSuccess: isExpired ? fullReport.isSuccess : null,
                     finalChanges: isExpired ? fullReport.finalChanges : []
@@ -221,6 +283,21 @@ const startMission = async (req, res) => {
         if (!missionDef) {
             return res.status(404).json({ error: 'Mission not found' });
         }
+        // Validação autoritativa de Grau e Pré-Requisitos
+        if (missionDef.category !== 'RECON' && missionDef.category !== 'EXPLORE') {
+            const allMissionsForChain = await models_1.DefinitionMissionIdle.findAll({
+                where: { category: { [sequelize_1.Op.notIn]: ['RECON', 'EXPLORE'] } },
+                attributes: ['id', 'title', 'locationId', 'category', 'baseDifficulty', 'allowedRequirements'],
+            });
+            const progCtx = await (0, missionRequirementsService_1.loadProgressionContext)(characterId, allMissionsForChain);
+            const progression = (0, missionRequirementsService_1.evaluateMissionProgression)(missionDef.toJSON(), progCtx);
+            if (!progression.isUnlocked) {
+                return res.status(403).json({
+                    error: 'Pré-requisitos da operação não atendidos.',
+                    progression,
+                });
+            }
+        }
         if (missionDef.maxCompletions !== null && missionDef.maxCompletions > 0) {
             const completions = await CharacterService_1.CharacterService.getCompletionCount(characterId, 'IDLE_MISSION', definitionMissionIdleId);
             if (completions >= missionDef.maxCompletions) {
@@ -245,8 +322,10 @@ const startMission = async (req, res) => {
         const missionInGameMinutes = NightCycleService_1.NightCycleService.getMissionInGameMinutes(missionDef.baseDifficulty || 5, missionDef.durationMinutes);
         // Avança o relógio da noite do personagem
         const nightAdvance = await NightCycleService_1.NightCycleService.advanceNightTime(character.id, transit.transitMinutesInGame, missionInGameMinutes, missionDef.locationId || undefined);
+        const weather = (0, weatherService_1.pickWeatherForTime)(character.nightMinutesSpent || 0);
         const report = {
             title: missionDef.title,
+            weather,
             isSuccess: true,
             transitMinutes: transit.transitMinutesInGame,
             missionInGameMinutes,
@@ -275,6 +354,7 @@ const startMission = async (req, res) => {
                 if (roll === 10)
                     successes++; // V5 simple critical bonus
             }
+            const inferred = inferStepEntity(action, missionDef);
             const stepLog = {
                 stepOrder: i + 1,
                 actionName: action.name,
@@ -282,7 +362,10 @@ const startMission = async (req, res) => {
                 rolls: diceRolls,
                 successes,
                 passed: successes > 0,
-                narrative: successes > 0 ? action.successText : action.failureText
+                narrative: successes > 0 ? action.successText : action.failureText,
+                entityType: inferred.entityType,
+                buildingLabel: inferred.buildingLabel,
+                dialogueSnippet: inferred.dialogueSnippet,
             };
             report.steps.push(stepLog);
             if (successes === 0) {
@@ -345,6 +428,49 @@ const resolveMission = async (req, res) => {
         const report = activeMission.reportJson ? JSON.parse(activeMission.reportJson) : { isSuccess: true, finalChanges: [] };
         if (!report.finalChanges)
             report.finalChanges = [];
+        // Fluxo especial de Exploração Surpresa do Bairro
+        if (report.isExploration === true) {
+            const explorationImpact = report.explorationImpact || {};
+            await CharacterService_1.CharacterService.applyImpact(character.id, explorationImpact);
+            await character.reload();
+            if (Array.isArray(report.explorationSummaryLines)) {
+                for (const line of report.explorationSummaryLines) {
+                    report.finalChanges.push(line);
+                }
+            }
+            if (report.unlocksDistrict && missionDef?.locationId) {
+                let known = await models_1.CharacterKnownLocation.findOne({
+                    where: { characterId: character.id, locationId: missionDef.locationId }
+                });
+                if (known) {
+                    known.status = 'DISCOVERED';
+                    await known.save();
+                }
+                else {
+                    await models_1.CharacterKnownLocation.create({
+                        characterId: character.id,
+                        locationId: missionDef.locationId,
+                        status: 'DISCOVERED'
+                    });
+                }
+                report.finalChanges.push(`🗺️ Território de ${report.targetLocation} mapeado e adicionado ao seu Quadro Tático!`);
+            }
+            activeMission.status = report.isSuccess ? 'COMPLETED' : 'FAILED';
+            await CharacterService_1.CharacterService.logActivity(character.id, 'IDLE_MISSION', missionDef.id, {
+                success: Boolean(report.isSuccess),
+                title: missionDef.title,
+                category: missionDef.category,
+                explorationImpact,
+                report
+            });
+            activeMission.reportJson = JSON.stringify(report);
+            await activeMission.save();
+            return res.status(200).json({
+                success: true,
+                report,
+                character
+            });
+        }
         const parseJson = (val) => {
             if (!val)
                 return {};
