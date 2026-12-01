@@ -24,6 +24,7 @@ import {
   DefinitionLocation, 
   DefinitionEquipment, 
   CharacterHaven,
+  CharacterKnownLocation,
   CharacterActivityLog,
   DefinitionMissionIdle,
   DefinitionMissionIdleAction
@@ -61,6 +62,20 @@ export const createCharacterVampire = async (req: Request, res: Response) => {
     const authReq = req as AuthenticatedRequest;
     const userId = authReq.userId || req.body.userId;
 
+    // Regra de 1 personagem ativo por conta para JOGADOR (MESTRE e ADMIN podem criar múltiplos)
+    if (authReq.userRole !== 'MESTRE' && authReq.userRole !== 'ADMIN') {
+      const existingCount = await CharacterVampire.count({
+        where: { userId, isNpc: false },
+        transaction
+      });
+      if (existingCount >= 1) {
+        await transaction.rollback();
+        return res.status(409).json({
+          error: 'Cada jogador pode manter apenas 1 personagem ativo em Nocturna. Exclua o personagem atual na Ficha para criar um novo.'
+        });
+      }
+    }
+
     const {
       attributes, skills, disciplines, powers, meritsFlaws, backgrounds, equipments,
       ...characterData
@@ -69,7 +84,11 @@ export const createCharacterVampire = async (req: Request, res: Response) => {
     characterData.userId = userId;
 
     // Segurança (Regras Fixas Imutáveis na Criação de Neófitos)
-    characterData.generation = 12; 
+    characterData.generation = 12;
+    if (characterData.money === undefined || characterData.money === null || Number(characterData.money) <= 0) {
+      characterData.money = 500;
+    }
+    characterData.isRestingInHaven = false;
 
     // Busca a Potência de Sangue nível 1 para garantir o ID correto
     const bp1 = await DefinitionBloodPotency.findOne({ where: { level: 1 } });
@@ -215,7 +234,12 @@ export const getAllCharacterVampiresByUser = async (req: Request, res: Response)
       where: { userId },
       include: [
         { model: DefinitionClan, attributes: ['name'] },
-        { model: DefinitionPredator, attributes: ['name'] }
+        { model: DefinitionPredator, attributes: ['name'] },
+        {
+          model: CharacterHaven,
+          as: 'Haven',
+          attributes: ['id', 'locationId', 'securityLevel', 'luxuryLevel', 'attributes']
+        }
       ]
     });
 
@@ -632,5 +656,158 @@ export const upgradeHaven = async (req: Request, res: Response) => {
   } catch (error) {
     console.error('Erro ao evoluir refúgio:', error);
     res.status(500).json({ error: 'Erro ao evoluir refúgio' });
+  }
+};
+
+interface InitialRefugeTier {
+  id: string;
+  name: string;
+  cost: number;
+  securityLevel: number;
+  luxuryLevel: number;
+  natureOnly?: boolean;
+}
+
+const INITIAL_REFUGE_CATALOG: Record<string, InitialRefugeTier> = {
+  rua: { id: 'rua', name: 'A Rua / Beco', cost: 0, securityLevel: 1, luxuryLevel: 1 },
+  esgoto: { id: 'esgoto', name: 'Esgoto / Subterrâneo', cost: 0, securityLevel: 1, luxuryLevel: 1 },
+  mata: { id: 'mata', name: 'Mata / Toca Natural', cost: 0, securityLevel: 1, luxuryLevel: 1, natureOnly: true },
+  galpao: { id: 'galpao', name: 'Galpão Abandonado', cost: 150, securityLevel: 1, luxuryLevel: 1 },
+  kitnet: { id: 'kitnet', name: 'Quarto / Kitnet Simples', cost: 400, securityLevel: 2, luxuryLevel: 1 }
+};
+
+const NATURE_DISTRICT_NAMES = new Set([
+  'serra da cantareira',
+  'cantareira',
+  'tremembe',
+  'grajau',
+  'interlagos',
+  'butanta',
+  'alto de pinheiros'
+]);
+
+function normalizeLocationName(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+export const establishInitialHaven = async (req: Request, res: Response) => {
+  const transaction = await sequelize.transaction();
+  try {
+    const authReq = req as AuthenticatedRequest;
+    const { id } = req.params;
+    const { locationId, refugeTypeId } = req.body as { locationId?: string; refugeTypeId?: string };
+
+    if (!locationId || !refugeTypeId) {
+      await transaction.rollback();
+      return res.status(400).json({ error: 'locationId e refugeTypeId são obrigatórios.' });
+    }
+
+    const tier = INITIAL_REFUGE_CATALOG[refugeTypeId];
+    if (!tier) {
+      await transaction.rollback();
+      return res.status(400).json({ error: 'Tipo de refúgio inicial inválido.' });
+    }
+
+    const character = await CharacterVampire.findByPk(id, { transaction });
+    if (!character) {
+      await transaction.rollback();
+      return res.status(404).json({ error: 'Personagem não encontrado.' });
+    }
+
+    if (authReq.userRole !== 'MESTRE' && authReq.userRole !== 'ADMIN' && character.userId !== authReq.userId) {
+      await transaction.rollback();
+      return res.status(403).json({ error: 'Você não tem permissão para configurar o refúgio deste personagem.' });
+    }
+
+    const existingHaven = await CharacterHaven.findOne({ where: { characterId: id }, transaction });
+    if (existingHaven) {
+      await transaction.rollback();
+      return res.status(409).json({ error: 'Este personagem já possui um Refúgio estabelecido.' });
+    }
+
+    const location = await DefinitionLocation.findOne({
+      where: { id: locationId, level: 3 },
+      transaction
+    });
+    if (!location) {
+      await transaction.rollback();
+      return res.status(404).json({ error: 'Bairro não encontrado ou inválido para Refúgio.' });
+    }
+
+    if (tier.natureOnly) {
+      const normalized = normalizeLocationName(location.name);
+      if (!NATURE_DISTRICT_NAMES.has(normalized)) {
+        await transaction.rollback();
+        return res.status(400).json({
+          error: 'Mata / Toca Natural só pode ser estabelecida em bairros de mata (Cantareira, Tremembé, Grajaú, Interlagos, Butantã ou Alto de Pinheiros).'
+        });
+      }
+    }
+
+    if ((character.money || 0) < tier.cost) {
+      await transaction.rollback();
+      return res.status(400).json({
+        error: `Saldo insuficiente para ${tier.name}. Custo: R$ ${tier.cost}, saldo atual: R$ ${character.money || 0}.`
+      });
+    }
+
+    character.money = (character.money || 0) - tier.cost;
+    character.currentLocationId = location.id;
+    character.isRestingInHaven = true;
+    character.isAwake = true;
+    await character.save({ transaction });
+
+    const haven = await CharacterHaven.create(
+      {
+        characterId: id,
+        locationId: location.id,
+        securityLevel: tier.securityLevel,
+        luxuryLevel: tier.luxuryLevel,
+        attributes: {
+          retainers: [],
+          refugeTypeId: tier.id,
+          name: tier.name
+        }
+      },
+      { transaction }
+    );
+
+    const [knownLocation, createdKnown] = await CharacterKnownLocation.findOrCreate({
+      where: { characterId: id, locationId: location.id },
+      defaults: { characterId: id, locationId: location.id, status: 'DISCOVERED' },
+      transaction
+    });
+    if (!createdKnown && knownLocation.status !== 'DISCOVERED' && knownLocation.status !== 'DOMINATED') {
+      knownLocation.status = 'DISCOVERED';
+      await knownLocation.save({ transaction });
+    }
+
+    await transaction.commit();
+
+    return res.status(201).json({
+      message: `${tier.name} estabelecido em ${location.name}!`,
+      haven: {
+        id: haven.id,
+        characterId: haven.characterId,
+        locationId: haven.locationId,
+        name: tier.name,
+        securityLevel: haven.securityLevel,
+        luxuryLevel: haven.luxuryLevel,
+        attributes: haven.attributes
+      },
+      characterMoney: character.money,
+      location: {
+        id: location.id,
+        name: location.name
+      }
+    });
+  } catch (error) {
+    await transaction.rollback();
+    console.error('Erro ao estabelecer refúgio inicial:', error);
+    return res.status(500).json({ error: 'Erro interno ao estabelecer refúgio inicial.' });
   }
 };

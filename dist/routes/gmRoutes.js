@@ -4,8 +4,8 @@ const express_1 = require("express");
 const authMiddleware_1 = require("../middlewares/authMiddleware");
 const models_1 = require("../models");
 const router = (0, express_1.Router)();
-// Todas as rotas deste módulo exigem autenticação e a role MESTRE
-router.use(authMiddleware_1.authMiddleware, (0, authMiddleware_1.requireRole)("MESTRE"));
+// Todas as rotas deste módulo exigem autenticação e as roles MESTRE ou ADMIN
+router.use(authMiddleware_1.authMiddleware, (0, authMiddleware_1.requireRole)("MESTRE", "ADMIN"));
 /**
  * @swagger
  * /api/gm/status:

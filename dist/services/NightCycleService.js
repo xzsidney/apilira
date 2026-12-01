@@ -208,33 +208,13 @@ class NightCycleService {
         const character = await models_1.CharacterVampire.findByPk(characterId);
         if (!character)
             throw new Error('Personagem não encontrado');
-        // Se não tiver refúgio registrado na tabela character_havens, cria o refúgio inicial
         let havenLocation = null;
-        let haven = await models_1.CharacterHaven.findOne({ where: { characterId } });
-        if (!haven) {
-            // Busca bairro padrão (Belenzinho, Sé ou primeiro level 3)
-            let defaultLoc = await models_1.DefinitionLocation.findOne({ where: { name: 'Belenzinho', level: 3 } });
-            if (!defaultLoc) {
-                defaultLoc = await models_1.DefinitionLocation.findOne({ where: { level: 3 } });
-            }
-            if (defaultLoc) {
-                haven = await models_1.CharacterHaven.create({
-                    characterId,
-                    locationId: defaultLoc.id,
-                    name: 'Refúgio Pessoal Seguro',
-                    securityLevel: 1,
-                    luxuryLevel: 1
-                });
-                havenLocation = defaultLoc;
-            }
-        }
-        else {
+        const haven = await models_1.CharacterHaven.findOne({ where: { characterId } });
+        if (haven) {
             havenLocation = await models_1.DefinitionLocation.findByPk(haven.locationId);
         }
-        if (!character.currentLocationId) {
-            if (havenLocation) {
-                character.currentLocationId = havenLocation.id;
-            }
+        if (!character.currentLocationId && havenLocation) {
+            character.currentLocationId = havenLocation.id;
             character.isRestingInHaven = true;
             await character.save();
         }

@@ -19,6 +19,7 @@ router.get('/:id/activities', characterVampireController_1.getCharacterActivityL
 router.post('/:id/equipments', characterVampireController_1.buyEquipment);
 router.put('/:id/equipments/:equipmentId/equip', characterVampireController_1.toggleEquipEquipment);
 // Refúgio & Lacaios
+router.post('/:id/haven', characterVampireController_1.establishInitialHaven);
 router.post('/:id/retainers', characterVampireController_1.hireRetainer);
 router.post('/:id/haven/consume-blood', characterVampireController_1.consumeHavenBloodBag);
 router.post('/:id/haven/upgrade', characterVampireController_1.upgradeHaven);

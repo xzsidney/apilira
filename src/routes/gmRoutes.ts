@@ -4,8 +4,8 @@ import { User } from "../models";
 
 const router = Router();
 
-// Todas as rotas deste módulo exigem autenticação e a role MESTRE
-router.use(authMiddleware, requireRole("MESTRE"));
+// Todas as rotas deste módulo exigem autenticação e as roles MESTRE ou ADMIN
+router.use(authMiddleware, requireRole("MESTRE", "ADMIN"));
 
 /**
  * @swagger

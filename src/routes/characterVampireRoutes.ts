@@ -12,7 +12,8 @@ import {
   getCharacterActivityLogs,
   hireRetainer,
   consumeHavenBloodBag,
-  upgradeHaven
+  upgradeHaven,
+  establishInitialHaven
 } from '../controllers/characterVampireController';
 import { authMiddleware } from '../middlewares/authMiddleware';
 
@@ -37,6 +38,7 @@ router.post('/:id/equipments', buyEquipment);
 router.put('/:id/equipments/:equipmentId/equip', toggleEquipEquipment);
 
 // Refúgio & Lacaios
+router.post('/:id/haven', establishInitialHaven);
 router.post('/:id/retainers', hireRetainer);
 router.post('/:id/haven/consume-blood', consumeHavenBloodBag);
 router.post('/:id/haven/upgrade', upgradeHaven);
