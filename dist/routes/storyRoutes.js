@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
 const StoryController_1 = require("../controllers/StoryController");
 const router = (0, express_1.Router)();
+router.get('/themes', StoryController_1.listStoryThemes);
 router.get('/adventures', StoryController_1.listAdventures);
 router.get('/adventures/:adventureId/progress/:characterId', StoryController_1.getCharacterProgress);
 router.post('/adventures/reset', StoryController_1.resetAdventure);

@@ -62,6 +62,10 @@ router.delete("/story/nodes/:id", GmStoryController_1.deleteNode);
 router.post("/story/choices", GmStoryController_1.createChoice);
 router.put("/story/choices/:id", GmStoryController_1.updateChoice);
 router.delete("/story/choices/:id", GmStoryController_1.deleteChoice);
+router.get("/story/themes", GmStoryController_1.listThemes);
+router.post("/story/themes", GmStoryController_1.createTheme);
+router.put("/story/themes/:id", GmStoryController_1.updateTheme);
+router.delete("/story/themes/:id", GmStoryController_1.deleteTheme);
 // ==================== INCURSÕES & CAÇADAS (AFK) ====================
 const GmMissionIdleController_1 = require("../controllers/GmMissionIdleController");
 router.get("/missions-idle", GmMissionIdleController_1.listMissions);
@@ -72,4 +76,13 @@ router.delete("/missions-idle/:id", GmMissionIdleController_1.deleteMission);
 router.post("/missions-idle/:missionId/actions", GmMissionIdleController_1.createAction);
 router.put("/missions-idle/actions/:actionId", GmMissionIdleController_1.updateAction);
 router.delete("/missions-idle/actions/:actionId", GmMissionIdleController_1.deleteAction);
+// ==================== POPULAÇÃO VIVA MULTI-ESPÉCIE ====================
+const populationController_1 = require("../controllers/populationController");
+router.get("/population", populationController_1.listPopulation);
+router.get("/population/:species/:id", populationController_1.getPopulationDetail);
+router.post("/population/:species", populationController_1.createPopulationEntity);
+router.put("/population/:species/:id", populationController_1.updatePopulationEntity);
+router.delete("/population/:species/:id", populationController_1.deletePopulationEntity);
+router.post("/population/relationships", populationController_1.createWorldRelationship);
+router.delete("/population/relationships/:id", populationController_1.deleteWorldRelationship);
 exports.default = router;

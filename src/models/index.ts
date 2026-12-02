@@ -40,8 +40,41 @@ import { initFamilyTaskLog, FamilyTaskLog } from './FamilyTaskLog';
 import { initFamilyBattle, FamilyBattle } from './FamilyBattle';
 import { initFamilyBattleParticipant, FamilyBattleParticipant } from './FamilyBattleParticipant';
 import { initFamilyShopItem, FamilyShopItem } from './FamilyShopItem';
-import { initFamilyClassSkill, FamilyClassSkill } from './FamilyClassSkill';
+import { FamilyClassSkill, initFamilyClassSkill } from './FamilyClassSkill';
 import { initFamilyCharacterSkill, FamilyCharacterSkill } from './FamilyCharacterSkill';
+
+// WoD Multi-System Catalogs (W5, H5, M20)
+import DefinitionWerewolfAuspice from './DefinitionWerewolfAuspice';
+import DefinitionWerewolfTribe from './DefinitionWerewolfTribe';
+import DefinitionWerewolfGift from './DefinitionWerewolfGift';
+import DefinitionWerewolfRite from './DefinitionWerewolfRite';
+import DefinitionHunterCreed from './DefinitionHunterCreed';
+import DefinitionHunterEdge from './DefinitionHunterEdge';
+import DefinitionHunterPerk from './DefinitionHunterPerk';
+import DefinitionMageTradition from './DefinitionMageTradition';
+import DefinitionMageSphere from './DefinitionMageSphere';
+import DefinitionMageRote from './DefinitionMageRote';
+
+// Multi-Species Characters & Population
+import CharacterHuman from './CharacterHuman';
+import CharacterHunter from './CharacterHunter';
+import CharacterWerewolf from './CharacterWerewolf';
+import CharacterMage from './CharacterMage';
+
+// Shared Polymorphic Associative Tables
+import CharacterEntityAttribute from './CharacterEntityAttribute';
+import CharacterEntitySkill from './CharacterEntitySkill';
+import CharacterEntityBackground from './CharacterEntityBackground';
+import CharacterEntityMeritFlaw from './CharacterEntityMeritFlaw';
+import CharacterEntityEquipment from './CharacterEntityEquipment';
+
+// Species-Specific Powers & World Relationships
+import CharacterHunterEdge from './CharacterHunterEdge';
+import CharacterWerewolfGift from './CharacterWerewolfGift';
+import CharacterWerewolfRite from './CharacterWerewolfRite';
+import CharacterMageSphere from './CharacterMageSphere';
+import CharacterMageRote from './CharacterMageRote';
+import WorldRelationship from './WorldRelationship';
 
 // Initialize models
 initUser(sequelize);
@@ -225,6 +258,77 @@ FamilyStoryNode.belongsTo(FamilyStoryAdventure, { as: 'adventure', foreignKey: '
 FamilyStoryNode.hasMany(FamilyStoryChoice, { as: 'choices', foreignKey: 'nodeRecordId' });
 FamilyStoryChoice.belongsTo(FamilyStoryNode, { as: 'node', foreignKey: 'nodeRecordId' });
 
+// --- WoD Multi-System Catalog Associations (constraints: false) ---
+DefinitionWerewolfAuspice.hasMany(DefinitionWerewolfGift, { as: 'gifts', foreignKey: 'auspiceId', constraints: false });
+DefinitionWerewolfGift.belongsTo(DefinitionWerewolfAuspice, { as: 'auspice', foreignKey: 'auspiceId', constraints: false });
+
+DefinitionWerewolfTribe.hasMany(DefinitionWerewolfGift, { as: 'gifts', foreignKey: 'tribeId', constraints: false });
+DefinitionWerewolfGift.belongsTo(DefinitionWerewolfTribe, { as: 'tribe', foreignKey: 'tribeId', constraints: false });
+
+DefinitionHunterEdge.hasMany(DefinitionHunterPerk, { as: 'perks', foreignKey: 'edgeId', constraints: false });
+DefinitionHunterPerk.belongsTo(DefinitionHunterEdge, { as: 'edge', foreignKey: 'edgeId', constraints: false });
+
+DefinitionMageTradition.hasMany(DefinitionMageRote, { as: 'rotes', foreignKey: 'traditionId', constraints: false });
+DefinitionMageRote.belongsTo(DefinitionMageTradition, { as: 'tradition', foreignKey: 'traditionId', constraints: false });
+
+// --- CharacterHuman Associations (constraints: false) ---
+User.hasMany(CharacterHuman, { foreignKey: 'userId', constraints: false });
+CharacterHuman.belongsTo(User, { as: 'user', foreignKey: 'userId', constraints: false });
+CharacterHuman.belongsTo(DefinitionLocation, { as: 'homeLocation', foreignKey: 'homeLocationId', constraints: false });
+CharacterHuman.belongsTo(DefinitionLocation, { as: 'currentLocation', foreignKey: 'currentLocationId', constraints: false });
+CharacterHuman.belongsTo(DefinitionResonance, { as: 'resonance', foreignKey: 'resonanceId', constraints: false });
+CharacterHuman.belongsTo(CharacterVampire, { as: 'domitorVampire', foreignKey: 'domitorVampireId', constraints: false });
+CharacterHuman.belongsTo(DefinitionDiscipline, { as: 'ghoulDiscipline', foreignKey: 'ghoulDisciplineId', constraints: false });
+
+// --- CharacterHunter Associations (constraints: false) ---
+User.hasMany(CharacterHunter, { foreignKey: 'userId', constraints: false });
+CharacterHunter.belongsTo(User, { as: 'user', foreignKey: 'userId', constraints: false });
+CharacterHunter.belongsTo(DefinitionLocation, { as: 'homeLocation', foreignKey: 'homeLocationId', constraints: false });
+CharacterHunter.belongsTo(DefinitionLocation, { as: 'currentLocation', foreignKey: 'currentLocationId', constraints: false });
+CharacterHunter.belongsTo(DefinitionHunterCreed, { as: 'creed', foreignKey: 'creedId', constraints: false });
+
+CharacterHunter.hasMany(CharacterHunterEdge, { as: 'edges', foreignKey: 'characterHunterId', constraints: false });
+CharacterHunterEdge.belongsTo(CharacterHunter, { as: 'hunter', foreignKey: 'characterHunterId', constraints: false });
+CharacterHunterEdge.belongsTo(DefinitionHunterEdge, { as: 'definitionEdge', foreignKey: 'definitionHunterEdgeId', constraints: false });
+
+// --- CharacterWerewolf Associations (constraints: false) ---
+User.hasMany(CharacterWerewolf, { foreignKey: 'userId', constraints: false });
+CharacterWerewolf.belongsTo(User, { as: 'user', foreignKey: 'userId', constraints: false });
+CharacterWerewolf.belongsTo(DefinitionLocation, { as: 'homeLocation', foreignKey: 'homeLocationId', constraints: false });
+CharacterWerewolf.belongsTo(DefinitionLocation, { as: 'currentLocation', foreignKey: 'currentLocationId', constraints: false });
+CharacterWerewolf.belongsTo(DefinitionWerewolfAuspice, { as: 'auspice', foreignKey: 'auspiceId', constraints: false });
+CharacterWerewolf.belongsTo(DefinitionWerewolfTribe, { as: 'tribe', foreignKey: 'tribeId', constraints: false });
+
+CharacterWerewolf.hasMany(CharacterWerewolfGift, { as: 'gifts', foreignKey: 'characterWerewolfId', constraints: false });
+CharacterWerewolfGift.belongsTo(CharacterWerewolf, { as: 'werewolf', foreignKey: 'characterWerewolfId', constraints: false });
+CharacterWerewolfGift.belongsTo(DefinitionWerewolfGift, { as: 'definitionGift', foreignKey: 'definitionWerewolfGiftId', constraints: false });
+
+CharacterWerewolf.hasMany(CharacterWerewolfRite, { as: 'rites', foreignKey: 'characterWerewolfId', constraints: false });
+CharacterWerewolfRite.belongsTo(CharacterWerewolf, { as: 'werewolf', foreignKey: 'characterWerewolfId', constraints: false });
+CharacterWerewolfRite.belongsTo(DefinitionWerewolfRite, { as: 'definitionRite', foreignKey: 'definitionWerewolfRiteId', constraints: false });
+
+// --- CharacterMage Associations (constraints: false) ---
+User.hasMany(CharacterMage, { foreignKey: 'userId', constraints: false });
+CharacterMage.belongsTo(User, { as: 'user', foreignKey: 'userId', constraints: false });
+CharacterMage.belongsTo(DefinitionLocation, { as: 'homeLocation', foreignKey: 'homeLocationId', constraints: false });
+CharacterMage.belongsTo(DefinitionLocation, { as: 'currentLocation', foreignKey: 'currentLocationId', constraints: false });
+CharacterMage.belongsTo(DefinitionMageTradition, { as: 'tradition', foreignKey: 'traditionId', constraints: false });
+
+CharacterMage.hasMany(CharacterMageSphere, { as: 'spheres', foreignKey: 'characterMageId', constraints: false });
+CharacterMageSphere.belongsTo(CharacterMage, { as: 'mage', foreignKey: 'characterMageId', constraints: false });
+CharacterMageSphere.belongsTo(DefinitionMageSphere, { as: 'definitionSphere', foreignKey: 'definitionMageSphereId', constraints: false });
+
+CharacterMage.hasMany(CharacterMageRote, { as: 'rotes', foreignKey: 'characterMageId', constraints: false });
+CharacterMageRote.belongsTo(CharacterMage, { as: 'mage', foreignKey: 'characterMageId', constraints: false });
+CharacterMageRote.belongsTo(DefinitionMageRote, { as: 'definitionRote', foreignKey: 'definitionMageRoteId', constraints: false });
+
+// --- Shared Polymorphic Entity Tables -> Legacy Definition Tables (constraints: false) ---
+CharacterEntityAttribute.belongsTo(DefinitionAttribute, { as: 'definitionAttribute', foreignKey: 'definitionAttributeId', constraints: false });
+CharacterEntitySkill.belongsTo(DefinitionSkill, { as: 'definitionSkill', foreignKey: 'definitionSkillId', constraints: false });
+CharacterEntityBackground.belongsTo(DefinitionBackground, { as: 'definitionBackground', foreignKey: 'definitionBackgroundId', constraints: false });
+CharacterEntityMeritFlaw.belongsTo(DefinitionMeritFlaw, { as: 'definitionMeritFlaw', foreignKey: 'definitionMeritFlawId', constraints: false });
+CharacterEntityEquipment.belongsTo(DefinitionEquipment, { as: 'definitionEquipment', foreignKey: 'definitionEquipmentId', constraints: false });
+
 // Export
 export { 
   sequelize, 
@@ -276,6 +380,31 @@ export {
   FamilyStoryChoice,
   FamilyAchievement,
   FamilyClassSkill,
-  FamilyCharacterSkill
+  FamilyCharacterSkill,
+  DefinitionWerewolfAuspice,
+  DefinitionWerewolfTribe,
+  DefinitionWerewolfGift,
+  DefinitionWerewolfRite,
+  DefinitionHunterCreed,
+  DefinitionHunterEdge,
+  DefinitionHunterPerk,
+  DefinitionMageTradition,
+  DefinitionMageSphere,
+  DefinitionMageRote,
+  CharacterHuman,
+  CharacterHunter,
+  CharacterWerewolf,
+  CharacterMage,
+  CharacterEntityAttribute,
+  CharacterEntitySkill,
+  CharacterEntityBackground,
+  CharacterEntityMeritFlaw,
+  CharacterEntityEquipment,
+  CharacterHunterEdge,
+  CharacterWerewolfGift,
+  CharacterWerewolfRite,
+  CharacterMageSphere,
+  CharacterMageRote,
+  WorldRelationship
 };
 

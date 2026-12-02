@@ -120,5 +120,24 @@ router.post("/missions-idle/:missionId/actions", createAction);
 router.put("/missions-idle/actions/:actionId", updateAction);
 router.delete("/missions-idle/actions/:actionId", deleteAction);
 
+// ==================== POPULAÇÃO VIVA MULTI-ESPÉCIE ====================
+import {
+  listPopulation,
+  getPopulationDetail,
+  createPopulationEntity,
+  updatePopulationEntity,
+  deletePopulationEntity,
+  createWorldRelationship,
+  deleteWorldRelationship,
+} from "../controllers/populationController";
+
+router.get("/population", listPopulation);
+router.get("/population/:species/:id", getPopulationDetail);
+router.post("/population/:species", createPopulationEntity);
+router.put("/population/:species/:id", updatePopulationEntity);
+router.delete("/population/:species/:id", deletePopulationEntity);
+router.post("/population/relationships", createWorldRelationship);
+router.delete("/population/relationships/:id", deleteWorldRelationship);
+
 export default router;
 

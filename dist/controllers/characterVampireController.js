@@ -191,7 +191,7 @@ const getAllCharacterVampiresByUser = async (req, res) => {
             return res.status(401).json({ error: 'Não autorizado' });
         }
         const characters = await CharacterVampire_1.CharacterVampire.findAll({
-            where: { userId },
+            where: { userId, isNpc: false },
             include: [
                 { model: models_2.DefinitionClan, attributes: ['name'] },
                 { model: models_2.DefinitionPredator, attributes: ['name'] },

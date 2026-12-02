@@ -1,8 +1,29 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.processChoice = exports.resetAdventure = exports.getCharacterProgress = exports.listAdventures = void 0;
+exports.processChoice = exports.resetAdventure = exports.getCharacterProgress = exports.listAdventures = exports.listStoryThemes = void 0;
 const models_1 = require("../models");
 const CharacterService_1 = require("../services/CharacterService");
+const STORY_NODE_INCLUDE = [
+    { model: models_1.DefinitionStoryTheme, as: 'theme' },
+    {
+        model: models_1.DefinitionStoryChoice,
+        as: 'choices',
+        include: [{ model: models_1.DefinitionStoryTheme, as: 'theme' }],
+    },
+];
+const listStoryThemes = async (_req, res) => {
+    try {
+        const themes = await models_1.DefinitionStoryTheme.findAll({
+            order: [['name', 'ASC']],
+        });
+        return res.status(200).json(themes);
+    }
+    catch (error) {
+        console.error('Error fetching story themes:', error);
+        return res.status(500).json({ error: 'Internal server error' });
+    }
+};
+exports.listStoryThemes = listStoryThemes;
 const listAdventures = async (req, res) => {
     try {
         const { characterId } = req.query;
@@ -47,14 +68,14 @@ const getCharacterProgress = async (req, res) => {
         // 1. Garante que temos um nó inicial real e existente no banco
         let startingNode = adventure.firstNodeId
             ? await models_1.DefinitionStoryNode.findByPk(adventure.firstNodeId, {
-                include: [{ model: models_1.DefinitionStoryChoice, as: 'choices' }]
+                include: STORY_NODE_INCLUDE
             })
             : null;
         // Se o firstNodeId for nulo ou apontar para um nó que foi deletado, busca o primeiro nó válido da crônica
         if (!startingNode) {
             startingNode = await models_1.DefinitionStoryNode.findOne({
                 where: { adventureId },
-                include: [{ model: models_1.DefinitionStoryChoice, as: 'choices' }],
+                include: STORY_NODE_INCLUDE,
                 order: [['createdAt', 'ASC']]
             });
             if (startingNode) {
@@ -86,7 +107,7 @@ const getCharacterProgress = async (req, res) => {
         // 3. Busca o nó atual do jogador
         let currentNode = progress.currentNodeId
             ? await models_1.DefinitionStoryNode.findByPk(progress.currentNodeId, {
-                include: [{ model: models_1.DefinitionStoryChoice, as: 'choices' }]
+                include: STORY_NODE_INCLUDE
             })
             : null;
         // Se o nó onde o personagem parou não existe mais, reseta automaticamente para o nó inicial válido
@@ -146,7 +167,7 @@ const resetAdventure = async (req, res) => {
             });
         }
         const currentNode = await models_1.DefinitionStoryNode.findByPk(startingNodeId, {
-            include: [{ model: models_1.DefinitionStoryChoice, as: 'choices' }]
+            include: STORY_NODE_INCLUDE
         });
         return res.status(200).json({ success: true, progress, currentNode });
     }
@@ -294,7 +315,7 @@ const processChoice = async (req, res) => {
             return res.status(400).json({ error: 'A escolha não aponta para nenhum nó de destino' });
         }
         const newNode = await models_1.DefinitionStoryNode.findByPk(nextNodeId, {
-            include: [{ model: models_1.DefinitionStoryChoice, as: 'choices' }]
+            include: STORY_NODE_INCLUDE
         });
         let rewardsSummary = null;
         if (newNode && newNode.isEnding) {

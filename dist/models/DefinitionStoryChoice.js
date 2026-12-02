@@ -45,6 +45,10 @@ DefinitionStoryChoice.init({
         type: sequelize_1.DataTypes.STRING,
         allowNull: true,
     },
+    themeId: {
+        type: sequelize_1.DataTypes.STRING(36),
+        allowNull: true,
+    },
 }, {
     sequelize: database_1.default,
     modelName: 'DefinitionStoryChoice',

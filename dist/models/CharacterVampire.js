@@ -81,6 +81,10 @@ function initCharacterVampire(sequelize) {
         isAwake: { type: sequelize_1.DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
         // Ciclo Noturno e Deslocamento (V5)
         currentLocationId: { type: sequelize_1.DataTypes.STRING(36), allowNull: true },
+        homeLocationId: { type: sequelize_1.DataTypes.STRING(36), allowNull: true },
+        status: { type: sequelize_1.DataTypes.STRING(20), allowNull: false, defaultValue: 'ALIVE' },
+        threatTier: { type: sequelize_1.DataTypes.INTEGER, allowNull: false, defaultValue: 1 },
+        isUnique: { type: sequelize_1.DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
         nightMinutesSpent: { type: sequelize_1.DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
         isRestingInHaven: { type: sequelize_1.DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
         emergencyHavenType: { type: sequelize_1.DataTypes.STRING(50), allowNull: false, defaultValue: 'NONE' },

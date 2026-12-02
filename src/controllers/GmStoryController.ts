@@ -13,6 +13,10 @@ import {
   CharacterActivityLog,
   CharacterKnownLocation,
   DefinitionClan,
+  CharacterHuman,
+  CharacterHunter,
+  CharacterWerewolf,
+  CharacterMage,
   User
 } from "../models";
 
@@ -448,6 +452,13 @@ export const getGmOverview = async (req: AuthenticatedRequest, res: Response) =>
     let nodesCount = 0;
     let missionsCount = 0;
     let npcsCount = 0;
+    const populationBreakdown = {
+      vampires: 0,
+      humans: 0,
+      hunters: 0,
+      werewolves: 0,
+      mages: 0
+    };
     let playersCount = 0;
     let locationsCount = 0;
     let equipmentsCount = 0;
@@ -455,7 +466,17 @@ export const getGmOverview = async (req: AuthenticatedRequest, res: Response) =>
     try { adventuresCount = await DefinitionStoryAdventure.count(); } catch (e) {}
     try { nodesCount = await DefinitionStoryNode.count(); } catch (e) {}
     try { missionsCount = await DefinitionMissionIdle.count(); } catch (e) {}
-    try { npcsCount = await CharacterVampire.count({ where: { isNpc: true } }); } catch (e) {}
+    try { populationBreakdown.vampires = await CharacterVampire.count({ where: { isNpc: true } }); } catch (e) {}
+    try { populationBreakdown.humans = await CharacterHuman.count({ where: { isNpc: true } }); } catch (e) {}
+    try { populationBreakdown.hunters = await CharacterHunter.count({ where: { isNpc: true } }); } catch (e) {}
+    try { populationBreakdown.werewolves = await CharacterWerewolf.count({ where: { isNpc: true } }); } catch (e) {}
+    try { populationBreakdown.mages = await CharacterMage.count({ where: { isNpc: true } }); } catch (e) {}
+    npcsCount =
+      populationBreakdown.vampires +
+      populationBreakdown.humans +
+      populationBreakdown.hunters +
+      populationBreakdown.werewolves +
+      populationBreakdown.mages;
     try { playersCount = await CharacterVampire.count({ where: { isNpc: false } }); } catch (e) {}
     try { locationsCount = await DefinitionLocation.count(); } catch (e) {}
     try { equipmentsCount = await DefinitionEquipment.count(); } catch (e) {}
@@ -484,6 +505,7 @@ export const getGmOverview = async (req: AuthenticatedRequest, res: Response) =>
         nodesCount,
         missionsCount,
         npcsCount,
+        populationBreakdown,
         playersCount,
         locationsCount,
         equipmentsCount

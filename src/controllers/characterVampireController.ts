@@ -231,7 +231,7 @@ export const getAllCharacterVampiresByUser = async (req: Request, res: Response)
     }
 
     const characters = await CharacterVampire.findAll({
-      where: { userId },
+      where: { userId, isNpc: false },
       include: [
         { model: DefinitionClan, attributes: ['name'] },
         { model: DefinitionPredator, attributes: ['name'] },

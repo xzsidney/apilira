@@ -57,6 +57,10 @@ export class CharacterVampire extends Model {
 
   // Ciclo Noturno e Deslocamento (V5)
   declare currentLocationId: string | null;
+  declare homeLocationId: string | null;
+  declare status: string;
+  declare threatTier: number;
+  declare isUnique: boolean;
   declare nightMinutesSpent: number;
   declare isRestingInHaven: boolean;
   declare emergencyHavenType: string;
@@ -149,6 +153,10 @@ export function initCharacterVampire(sequelize: Sequelize) {
 
       // Ciclo Noturno e Deslocamento (V5)
       currentLocationId: { type: DataTypes.STRING(36), allowNull: true },
+      homeLocationId: { type: DataTypes.STRING(36), allowNull: true },
+      status: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'ALIVE' },
+      threatTier: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1 },
+      isUnique: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
       nightMinutesSpent: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
       isRestingInHaven: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
       emergencyHavenType: { type: DataTypes.STRING(50), allowNull: false, defaultValue: 'NONE' },

@@ -52,6 +52,7 @@ import storyRoutes from "./routes/storyRoutes";
 import gmRoutes from "./routes/gmRoutes";
 import nightCycleRoutes from "./routes/nightCycleRoutes";
 import familyRoutes from "./routes/familyRoutes";
+import worldRoutes from "./routes/worldRoutes";
 
 // API Routes
 app.use("/api/auth", authRoutes);
@@ -76,6 +77,7 @@ app.use("/api/radar", radarLocationRoutes);
 app.use("/api/missions-idle", missionIdleRoutes);
 app.use("/api/story", storyRoutes);
 app.use("/api/night-cycle", nightCycleRoutes);
+app.use("/api/world", worldRoutes);
 
 // Base routes
 app.get("/", (req: Request, res: Response) => {
