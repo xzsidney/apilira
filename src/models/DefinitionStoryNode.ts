@@ -10,9 +10,10 @@ export interface DefinitionStoryNodeAttributes {
   speakerName?: string;
   leftCharacterImageUrl?: string;
   rightCharacterImageUrl?: string;
+  themeId?: string | null;
 }
 
-export interface DefinitionStoryNodeCreationAttributes extends Optional<DefinitionStoryNodeAttributes, 'id' | 'isEnding' | 'backgroundImageUrl' | 'speakerName' | 'leftCharacterImageUrl' | 'rightCharacterImageUrl'> {}
+export interface DefinitionStoryNodeCreationAttributes extends Optional<DefinitionStoryNodeAttributes, 'id' | 'isEnding' | 'backgroundImageUrl' | 'speakerName' | 'leftCharacterImageUrl' | 'rightCharacterImageUrl' | 'themeId'> {}
 
 class DefinitionStoryNode extends Model<DefinitionStoryNodeAttributes, DefinitionStoryNodeCreationAttributes> implements DefinitionStoryNodeAttributes {
   declare id: string;
@@ -23,6 +24,7 @@ class DefinitionStoryNode extends Model<DefinitionStoryNodeAttributes, Definitio
   declare speakerName?: string;
   declare leftCharacterImageUrl?: string;
   declare rightCharacterImageUrl?: string;
+  declare themeId?: string | null;
 }
 
 DefinitionStoryNode.init(
@@ -58,6 +60,10 @@ DefinitionStoryNode.init(
     },
     rightCharacterImageUrl: {
       type: DataTypes.STRING,
+      allowNull: true,
+    },
+    themeId: {
+      type: DataTypes.STRING(36),
       allowNull: true,
     },
   },

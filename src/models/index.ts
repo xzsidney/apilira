@@ -31,6 +31,7 @@ import { DefinitionMissionIdleAction, initDefinitionMissionIdleAction } from './
 import DefinitionStoryAdventure from './DefinitionStoryAdventure';
 import DefinitionStoryNode from './DefinitionStoryNode';
 import DefinitionStoryChoice from './DefinitionStoryChoice';
+import DefinitionStoryTheme from './DefinitionStoryTheme';
 import CharacterStoryProgress from './CharacterStoryProgress';
 import CharacterActivityLog from './CharacterActivityLog';
 import { initFamilyCharacter, FamilyCharacter } from './FamilyCharacter';
@@ -170,6 +171,12 @@ DefinitionStoryNode.belongsTo(DefinitionStoryAdventure, { foreignKey: 'adventure
 DefinitionStoryNode.hasMany(DefinitionStoryChoice, { as: 'choices', foreignKey: 'nodeId' });
 DefinitionStoryChoice.belongsTo(DefinitionStoryNode, { foreignKey: 'nodeId' });
 
+DefinitionStoryTheme.hasMany(DefinitionStoryNode, { as: 'nodes', foreignKey: 'themeId' });
+DefinitionStoryNode.belongsTo(DefinitionStoryTheme, { as: 'theme', foreignKey: 'themeId' });
+
+DefinitionStoryTheme.hasMany(DefinitionStoryChoice, { as: 'choices', foreignKey: 'themeId' });
+DefinitionStoryChoice.belongsTo(DefinitionStoryTheme, { as: 'theme', foreignKey: 'themeId' });
+
 CharacterVampire.hasMany(CharacterStoryProgress, { foreignKey: 'characterId' });
 CharacterStoryProgress.belongsTo(CharacterVampire, { foreignKey: 'characterId' });
 
@@ -253,6 +260,7 @@ export {
   DefinitionStoryAdventure,
   DefinitionStoryNode,
   DefinitionStoryChoice,
+  DefinitionStoryTheme,
   CharacterStoryProgress,
   CharacterActivityLog,
   FamilyCharacter,

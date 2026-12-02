@@ -5,6 +5,7 @@ import {
   DefinitionStoryAdventure, 
   DefinitionStoryNode, 
   DefinitionStoryChoice,
+  DefinitionStoryTheme,
   DefinitionMissionIdle,
   CharacterVampire,
   DefinitionLocation,
@@ -53,8 +54,18 @@ export const getAdventureDetail = async (req: AuthenticatedRequest, res: Respons
           as: "nodes",
           include: [
             {
+              model: DefinitionStoryTheme,
+              as: "theme"
+            },
+            {
               model: DefinitionStoryChoice,
-              as: "choices"
+              as: "choices",
+              include: [
+                {
+                  model: DefinitionStoryTheme,
+                  as: "theme"
+                }
+              ]
             }
           ]
         }
@@ -167,7 +178,8 @@ export const createNode = async (req: AuthenticatedRequest, res: Response) => {
       backgroundImageUrl, 
       leftCharacterImageUrl, 
       rightCharacterImageUrl, 
-      isEnding 
+      isEnding,
+      themeId
     } = req.body;
     const userId = req.userId;
     const isLeadMaster = userId === "37339df8-b042-458d-8d9c-d15cf18adbd8" || req.userRole === "ADMIN";
@@ -191,7 +203,8 @@ export const createNode = async (req: AuthenticatedRequest, res: Response) => {
       backgroundImageUrl: backgroundImageUrl || null,
       leftCharacterImageUrl: leftCharacterImageUrl || null,
       rightCharacterImageUrl: rightCharacterImageUrl || null,
-      isEnding: !!isEnding
+      isEnding: !!isEnding,
+      themeId: themeId || null
     });
 
     // Se for o primeiro nó criado na aventura, define automaticamente como firstNodeId
@@ -216,7 +229,8 @@ export const updateNode = async (req: AuthenticatedRequest, res: Response) => {
       backgroundImageUrl, 
       leftCharacterImageUrl, 
       rightCharacterImageUrl, 
-      isEnding 
+      isEnding,
+      themeId
     } = req.body;
     const userId = req.userId;
     const isLeadMaster = userId === "37339df8-b042-458d-8d9c-d15cf18adbd8" || req.userRole === "ADMIN";
@@ -240,6 +254,7 @@ export const updateNode = async (req: AuthenticatedRequest, res: Response) => {
     node.leftCharacterImageUrl = leftCharacterImageUrl !== undefined ? (leftCharacterImageUrl || null) : node.leftCharacterImageUrl;
     node.rightCharacterImageUrl = rightCharacterImageUrl !== undefined ? (rightCharacterImageUrl || null) : node.rightCharacterImageUrl;
     node.isEnding = isEnding !== undefined ? !!isEnding : node.isEnding;
+    node.themeId = themeId !== undefined ? (themeId || null) : node.themeId;
 
     await node.save();
     return res.status(200).json(node);
@@ -297,7 +312,8 @@ export const createChoice = async (req: AuthenticatedRequest, res: Response) => 
       difficulty, 
       successNodeId, 
       failureNodeId, 
-      customStyle 
+      customStyle,
+      themeId
     } = req.body;
     const userId = req.userId;
     const isLeadMaster = userId === "37339df8-b042-458d-8d9c-d15cf18adbd8" || req.userRole === "ADMIN";
@@ -327,7 +343,8 @@ export const createChoice = async (req: AuthenticatedRequest, res: Response) => 
       difficulty: difficulty ? parseInt(difficulty, 10) : 1,
       successNodeId: successNodeId || null,
       failureNodeId: failureNodeId || null,
-      customStyle: customStyle || null
+      customStyle: customStyle || null,
+      themeId: themeId || null
     });
 
     return res.status(201).json(choice);
@@ -347,7 +364,8 @@ export const updateChoice = async (req: AuthenticatedRequest, res: Response) => 
       difficulty, 
       successNodeId, 
       failureNodeId, 
-      customStyle 
+      customStyle,
+      themeId
     } = req.body;
     const userId = req.userId;
     const isLeadMaster = userId === "37339df8-b042-458d-8d9c-d15cf18adbd8" || req.userRole === "ADMIN";
@@ -377,6 +395,7 @@ export const updateChoice = async (req: AuthenticatedRequest, res: Response) => 
     choice.successNodeId = successNodeId !== undefined ? (successNodeId || null) : choice.successNodeId;
     choice.failureNodeId = failureNodeId !== undefined ? (failureNodeId || null) : choice.failureNodeId;
     choice.customStyle = customStyle !== undefined ? (customStyle || null) : choice.customStyle;
+    choice.themeId = themeId !== undefined ? (themeId || null) : choice.themeId;
 
     await choice.save();
     return res.status(200).json(choice);
@@ -590,6 +609,107 @@ export const grantPlayerLocation = async (req: AuthenticatedRequest, res: Respon
     });
   } catch (error) {
     console.error("Erro ao conceder local para o jogador:", error);
+    return res.status(500).json({ error: "Erro interno no servidor" });
+  }
+};
+
+// ==================== TEMAS DE CENA / AÇÃO ====================
+
+export const listThemes = async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const themes = await DefinitionStoryTheme.findAll({
+      order: [["name", "ASC"]],
+    });
+    return res.status(200).json(themes);
+  } catch (error) {
+    console.error("Erro ao listar temas de crônica:", error);
+    return res.status(500).json({ error: "Erro interno no servidor" });
+  }
+};
+
+export const createTheme = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const {
+      slug,
+      name,
+      actionType,
+      backdropType,
+      atmosphereType,
+      defaultRightActor,
+      description,
+    } = req.body;
+
+    if (!slug || !name) {
+      return res.status(400).json({ error: "slug e name são obrigatórios" });
+    }
+
+    const theme = await DefinitionStoryTheme.create({
+      slug: String(slug).trim().toLowerCase(),
+      name: String(name).trim(),
+      actionType: actionType || "dialogue",
+      backdropType: backdropType || "alley",
+      atmosphereType: atmosphereType || "rain",
+      defaultRightActor: defaultRightActor || "none",
+      description: description || null,
+    });
+
+    return res.status(201).json(theme);
+  } catch (error) {
+    console.error("Erro ao criar tema de crônica:", error);
+    return res.status(500).json({ error: "Erro interno no servidor" });
+  }
+};
+
+export const updateTheme = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const {
+      slug,
+      name,
+      actionType,
+      backdropType,
+      atmosphereType,
+      defaultRightActor,
+      description,
+    } = req.body;
+
+    const theme = await DefinitionStoryTheme.findByPk(id);
+    if (!theme) {
+      return res.status(404).json({ error: "Tema não encontrado" });
+    }
+
+    theme.slug = slug !== undefined ? String(slug).trim().toLowerCase() : theme.slug;
+    theme.name = name !== undefined ? String(name).trim() : theme.name;
+    theme.actionType = actionType ?? theme.actionType;
+    theme.backdropType = backdropType ?? theme.backdropType;
+    theme.atmosphereType = atmosphereType ?? theme.atmosphereType;
+    theme.defaultRightActor = defaultRightActor ?? theme.defaultRightActor;
+    theme.description = description !== undefined ? (description || null) : theme.description;
+
+    await theme.save();
+    return res.status(200).json(theme);
+  } catch (error) {
+    console.error("Erro ao atualizar tema de crônica:", error);
+    return res.status(500).json({ error: "Erro interno no servidor" });
+  }
+};
+
+export const deleteTheme = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const theme = await DefinitionStoryTheme.findByPk(id);
+    if (!theme) {
+      return res.status(404).json({ error: "Tema não encontrado" });
+    }
+
+    // Desvincula referências antes de excluir para não quebrar nós/escolhas existentes
+    await DefinitionStoryNode.update({ themeId: null }, { where: { themeId: id } });
+    await DefinitionStoryChoice.update({ themeId: null }, { where: { themeId: id } });
+
+    await theme.destroy();
+    return res.status(200).json({ message: "Tema excluído com sucesso" });
+  } catch (error) {
+    console.error("Erro ao excluir tema de crônica:", error);
     return res.status(500).json({ error: "Erro interno no servidor" });
   }
 };

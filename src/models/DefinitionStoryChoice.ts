@@ -11,9 +11,10 @@ export interface DefinitionStoryChoiceAttributes {
   successNodeId?: string;
   failureNodeId?: string;
   customStyle?: string;
+  themeId?: string | null;
 }
 
-export interface DefinitionStoryChoiceCreationAttributes extends Optional<DefinitionStoryChoiceAttributes, 'id' | 'attributeReq' | 'skillReq' | 'difficulty' | 'successNodeId' | 'failureNodeId' | 'customStyle'> {}
+export interface DefinitionStoryChoiceCreationAttributes extends Optional<DefinitionStoryChoiceAttributes, 'id' | 'attributeReq' | 'skillReq' | 'difficulty' | 'successNodeId' | 'failureNodeId' | 'customStyle' | 'themeId'> {}
 
 class DefinitionStoryChoice extends Model<DefinitionStoryChoiceAttributes, DefinitionStoryChoiceCreationAttributes> implements DefinitionStoryChoiceAttributes {
   declare id: string;
@@ -25,6 +26,7 @@ class DefinitionStoryChoice extends Model<DefinitionStoryChoiceAttributes, Defin
   declare successNodeId?: string;
   declare failureNodeId?: string;
   declare customStyle?: string;
+  declare themeId?: string | null;
 }
 
 DefinitionStoryChoice.init(
@@ -64,6 +66,10 @@ DefinitionStoryChoice.init(
     },
     customStyle: {
       type: DataTypes.STRING,
+      allowNull: true,
+    },
+    themeId: {
+      type: DataTypes.STRING(36),
       allowNull: true,
     },
   },

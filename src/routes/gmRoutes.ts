@@ -57,6 +57,10 @@ import {
   createChoice,
   updateChoice,
   deleteChoice,
+  listThemes,
+  createTheme,
+  updateTheme,
+  deleteTheme,
   getGmOverview,
   getPlayersOverview,
   grantPlayerLocation,
@@ -88,6 +92,11 @@ router.delete("/story/nodes/:id", deleteNode);
 router.post("/story/choices", createChoice);
 router.put("/story/choices/:id", updateChoice);
 router.delete("/story/choices/:id", deleteChoice);
+
+router.get("/story/themes", listThemes);
+router.post("/story/themes", createTheme);
+router.put("/story/themes/:id", updateTheme);
+router.delete("/story/themes/:id", deleteTheme);
 
 // ==================== INCURSÕES & CAÇADAS (AFK) ====================
 import {

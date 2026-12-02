@@ -3,6 +3,7 @@ import {
   DefinitionStoryAdventure, 
   DefinitionStoryNode, 
   DefinitionStoryChoice, 
+  DefinitionStoryTheme,
   CharacterStoryProgress, 
   CharacterVampire, 
   CharacterVampireAttribute, 
@@ -12,6 +13,27 @@ import {
   CharacterActivityLog
 } from '../models';
 import { CharacterService, ImpactData } from '../services/CharacterService';
+
+const STORY_NODE_INCLUDE = [
+  { model: DefinitionStoryTheme, as: 'theme' },
+  {
+    model: DefinitionStoryChoice,
+    as: 'choices',
+    include: [{ model: DefinitionStoryTheme, as: 'theme' }],
+  },
+];
+
+export const listStoryThemes = async (_req: Request, res: Response) => {
+  try {
+    const themes = await DefinitionStoryTheme.findAll({
+      order: [['name', 'ASC']],
+    });
+    return res.status(200).json(themes);
+  } catch (error) {
+    console.error('Error fetching story themes:', error);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+};
 
 export const listAdventures = async (req: Request, res: Response) => {
   try {
@@ -65,7 +87,7 @@ export const getCharacterProgress = async (req: Request, res: Response) => {
     // 1. Garante que temos um nó inicial real e existente no banco
     let startingNode = adventure.firstNodeId 
       ? await DefinitionStoryNode.findByPk(adventure.firstNodeId, {
-          include: [{ model: DefinitionStoryChoice, as: 'choices' }]
+          include: STORY_NODE_INCLUDE
         })
       : null;
 
@@ -73,7 +95,7 @@ export const getCharacterProgress = async (req: Request, res: Response) => {
     if (!startingNode) {
       startingNode = await DefinitionStoryNode.findOne({
         where: { adventureId },
-        include: [{ model: DefinitionStoryChoice, as: 'choices' }],
+        include: STORY_NODE_INCLUDE,
         order: [['createdAt', 'ASC']]
       });
 
@@ -109,7 +131,7 @@ export const getCharacterProgress = async (req: Request, res: Response) => {
     // 3. Busca o nó atual do jogador
     let currentNode = progress.currentNodeId 
       ? await DefinitionStoryNode.findByPk(progress.currentNodeId, {
-          include: [{ model: DefinitionStoryChoice, as: 'choices' }]
+          include: STORY_NODE_INCLUDE
         })
       : null;
 
@@ -176,7 +198,7 @@ export const resetAdventure = async (req: Request, res: Response) => {
     }
 
     const currentNode = await DefinitionStoryNode.findByPk(startingNodeId, {
-      include: [{ model: DefinitionStoryChoice, as: 'choices' }]
+      include: STORY_NODE_INCLUDE
     });
 
     return res.status(200).json({ success: true, progress, currentNode });
@@ -341,7 +363,7 @@ export const processChoice = async (req: Request, res: Response) => {
     }
 
     const newNode = await DefinitionStoryNode.findByPk(nextNodeId, {
-      include: [{ model: DefinitionStoryChoice, as: 'choices' }]
+      include: STORY_NODE_INCLUDE
     });
 
     let rewardsSummary: any = null;
