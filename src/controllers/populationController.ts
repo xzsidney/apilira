@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { AuthenticatedRequest } from '../middlewares/authMiddleware';
 import {
   DefinitionWerewolfAuspice,
   DefinitionWerewolfTribe,
@@ -149,6 +150,7 @@ export const getPopulationDetail = async (req: Request, res: Response) => {
 
 export const createPopulationEntity = async (req: Request, res: Response) => {
   try {
+    const authReq = req as AuthenticatedRequest;
     const species = normalizeSpecies(req.params.species);
     if (!species) {
       return res.status(400).json({ error: 'Espécie inválida.' });
@@ -158,7 +160,12 @@ export const createPopulationEntity = async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'O campo name é obrigatório.' });
     }
 
-    const created = await createPopulationService(species, req.body);
+    const payload =
+      species === 'VAMPIRE' && req.body.userId === undefined
+        ? { ...req.body, userId: authReq.userId ?? null }
+        : req.body;
+
+    const created = await createPopulationService(species, payload);
     return res.status(201).json(created);
   } catch (error) {
     console.error('Erro ao criar habitante:', error);

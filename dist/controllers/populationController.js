@@ -121,6 +121,7 @@ const getPopulationDetail = async (req, res) => {
 exports.getPopulationDetail = getPopulationDetail;
 const createPopulationEntity = async (req, res) => {
     try {
+        const authReq = req;
         const species = (0, populationService_1.normalizeSpecies)(req.params.species);
         if (!species) {
             return res.status(400).json({ error: 'Espécie inválida.' });
@@ -128,7 +129,10 @@ const createPopulationEntity = async (req, res) => {
         if (!req.body?.name) {
             return res.status(400).json({ error: 'O campo name é obrigatório.' });
         }
-        const created = await (0, populationService_1.createPopulationEntity)(species, req.body);
+        const payload = species === 'VAMPIRE' && req.body.userId === undefined
+            ? { ...req.body, userId: authReq.userId ?? null }
+            : req.body;
+        const created = await (0, populationService_1.createPopulationEntity)(species, payload);
         return res.status(201).json(created);
     }
     catch (error) {

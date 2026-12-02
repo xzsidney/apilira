@@ -27,6 +27,7 @@ import {
   DefinitionClan,
   DefinitionPredator,
   DefinitionResonance,
+  DefinitionBloodPotency,
   DefinitionAttribute,
   DefinitionSkill,
   DefinitionBackground,
@@ -263,6 +264,59 @@ export async function listPopulation(filters: PopulationListFilters = {}) {
   };
 }
 
+export async function enrichRelationships(relationships: any[]) {
+  if (!relationships || relationships.length === 0) return [];
+
+  const idsBySpecies: Record<WorldSpeciesType, Set<string>> = {
+    VAMPIRE: new Set(),
+    HUMAN: new Set(),
+    HUNTER: new Set(),
+    WEREWOLF: new Set(),
+    MAGE: new Set(),
+  };
+
+  for (const rel of relationships) {
+    const srcType = normalizeSpecies(String(rel.sourceType || ''));
+    const tgtType = normalizeSpecies(String(rel.targetType || ''));
+    if (srcType && rel.sourceId) idsBySpecies[srcType].add(rel.sourceId);
+    if (tgtType && rel.targetId) idsBySpecies[tgtType].add(rel.targetId);
+  }
+
+  const resolvedMap = new Map<string, { name: string; avatarUrl: string | null }>();
+  const speciesOrder: WorldSpeciesType[] = ['VAMPIRE', 'HUMAN', 'HUNTER', 'WEREWOLF', 'MAGE'];
+
+  await Promise.all(
+    speciesOrder.map(async (sp) => {
+      const ids = Array.from(idsBySpecies[sp]);
+      if (ids.length === 0) return;
+      const ModelClass = getModelBySpecies(sp);
+      const rows = await ModelClass.findAll({
+        where: { id: { [Op.in]: ids } },
+        attributes: ['id', 'name', 'avatarUrl'],
+      });
+      for (const row of rows) {
+        resolvedMap.set(`${sp}:${row.id}`, {
+          name: row.name,
+          avatarUrl: row.avatarUrl ?? null,
+        });
+      }
+    })
+  );
+
+  return relationships.map((rel) => {
+    const plain = typeof rel.get === 'function' ? rel.get({ plain: true }) : rel;
+    const srcInfo = resolvedMap.get(`${plain.sourceType}:${plain.sourceId}`);
+    const tgtInfo = resolvedMap.get(`${plain.targetType}:${plain.targetId}`);
+    return {
+      ...plain,
+      sourceName: srcInfo?.name ?? null,
+      sourceAvatarUrl: srcInfo?.avatarUrl ?? null,
+      targetName: tgtInfo?.name ?? null,
+      targetAvatarUrl: tgtInfo?.avatarUrl ?? null,
+    };
+  });
+}
+
 export async function getPopulationDetail(species: WorldSpeciesType, id: string) {
   const ModelClass = getModelBySpecies(species);
   let character: any = null;
@@ -273,15 +327,18 @@ export async function getPopulationDetail(species: WorldSpeciesType, id: string)
         { model: DefinitionClan },
         { model: DefinitionPredator },
         { model: DefinitionResonance },
+        { model: DefinitionBloodPotency },
+        { model: DefinitionLocation, as: 'homeLocation', attributes: ['id', 'name', 'level'] },
+        { model: DefinitionLocation, as: 'currentLocation', attributes: ['id', 'name', 'level'] },
         {
           model: CharacterVampireAttribute,
           separate: true,
-          include: [{ model: DefinitionAttribute, attributes: ['id', 'name', 'category'] }],
+          include: [{ model: DefinitionAttribute, attributes: ['id', 'name', 'type'] }],
         },
         {
           model: CharacterVampireSkill,
           separate: true,
-          include: [{ model: DefinitionSkill, attributes: ['id', 'name', 'category'] }],
+          include: [{ model: DefinitionSkill, attributes: ['id', 'name', 'type'] }],
         },
         {
           model: CharacterVampireBackground,
@@ -366,7 +423,7 @@ export async function getPopulationDetail(species: WorldSpeciesType, id: string)
 
   if (!character) return null;
 
-  const relationships = await WorldRelationship.findAll({
+  const rawRelationships = await WorldRelationship.findAll({
     where: {
       [Op.or]: [
         { sourceType: species, sourceId: id },
@@ -375,6 +432,8 @@ export async function getPopulationDetail(species: WorldSpeciesType, id: string)
     },
     order: [['createdAt', 'DESC']],
   });
+
+  const relationships = await enrichRelationships(rawRelationships);
 
   if (species === 'VAMPIRE') {
     return {
@@ -388,11 +447,11 @@ export async function getPopulationDetail(species: WorldSpeciesType, id: string)
   const [attributes, skills, backgrounds, meritsFlaws, equipments] = await Promise.all([
     CharacterEntityAttribute.findAll({
       where: { entityType, entityId: id },
-      include: [{ model: DefinitionAttribute, as: 'definitionAttribute', attributes: ['id', 'name', 'category'] }],
+      include: [{ model: DefinitionAttribute, as: 'definitionAttribute', attributes: ['id', 'name', 'type'] }],
     }),
     CharacterEntitySkill.findAll({
       where: { entityType, entityId: id },
-      include: [{ model: DefinitionSkill, as: 'definitionSkill', attributes: ['id', 'name', 'category'] }],
+      include: [{ model: DefinitionSkill, as: 'definitionSkill', attributes: ['id', 'name', 'type'] }],
     }),
     CharacterEntityBackground.findAll({
       where: { entityType, entityId: id },
@@ -581,6 +640,58 @@ async function syncSpeciesPowers(
   }
 }
 
+async function syncVampireCollections(
+  vampireId: string,
+  payload: any,
+  transaction: Transaction
+) {
+  if (Array.isArray(payload.attributes)) {
+    await CharacterVampireAttribute.destroy({ where: { characterVampireId: vampireId }, transaction });
+    if (payload.attributes.length > 0) {
+      await CharacterVampireAttribute.bulkCreate(
+        payload.attributes.map((a: any) => ({
+          characterVampireId: vampireId,
+          definitionAttributeId: a.definitionAttributeId,
+          value: a.value ?? 1,
+        })),
+        { transaction }
+      );
+    }
+  }
+
+  if (Array.isArray(payload.skills)) {
+    await CharacterVampireSkill.destroy({ where: { characterVampireId: vampireId }, transaction });
+    if (payload.skills.length > 0) {
+      await CharacterVampireSkill.bulkCreate(
+        payload.skills.map((s: any) => ({
+          characterVampireId: vampireId,
+          definitionSkillId: s.definitionSkillId,
+          value: s.value ?? 0,
+          specialty: s.specialty ?? null,
+        })),
+        { transaction }
+      );
+    }
+  }
+
+  if (Array.isArray(payload.disciplines)) {
+    await CharacterVampireDiscipline.destroy({ where: { characterVampireId: vampireId }, transaction });
+    const nonZeroDiscs = payload.disciplines.filter(
+      (d: any) => d?.definitionDisciplineId && Number(d.value) > 0
+    );
+    if (nonZeroDiscs.length > 0) {
+      await CharacterVampireDiscipline.bulkCreate(
+        nonZeroDiscs.map((d: any) => ({
+          characterVampireId: vampireId,
+          definitionDisciplineId: d.definitionDisciplineId,
+          value: d.value ?? 1,
+        })),
+        { transaction }
+      );
+    }
+  }
+}
+
 function stripCollectionKeys(payload: any) {
   const {
     attributes,
@@ -597,6 +708,13 @@ function stripCollectionKeys(payload: any) {
     powers,
     ...core
   } = payload;
+
+  for (const key of Object.keys(core)) {
+    if (key.endsWith('Id') && core[key] === '') {
+      core[key] = null;
+    }
+  }
+
   return core;
 }
 
@@ -610,9 +728,32 @@ export async function createPopulationEntity(species: WorldSpeciesType, payload:
       coreData.isNpc = true;
     }
 
+    if (species === 'VAMPIRE') {
+      if (coreData.generation === undefined) coreData.generation = 12;
+      if (coreData.hunger === undefined) coreData.hunger = 1;
+      if (coreData.humanity === undefined) coreData.humanity = 7;
+      if (coreData.stains === undefined) coreData.stains = 0;
+      if (coreData.healthMax === undefined) coreData.healthMax = 6;
+      if (coreData.willpowerMax === undefined) coreData.willpowerMax = 5;
+      if (coreData.experienceTotal === undefined) coreData.experienceTotal = 0;
+      if (coreData.experienceSpent === undefined) coreData.experienceSpent = 0;
+      if (coreData.money === undefined) coreData.money = 500;
+      if (coreData.isAwake === undefined) coreData.isAwake = true;
+      if (coreData.isRestingInHaven === undefined) coreData.isRestingInHaven = true;
+      if (coreData.status === undefined) coreData.status = 'ALIVE';
+      if (coreData.threatTier === undefined) coreData.threatTier = 1;
+      if (coreData.isUnique === undefined) coreData.isUnique = true;
+      if (!coreData.bloodPotencyId) {
+        const bp1 = await DefinitionBloodPotency.findOne({ where: { level: 1 }, transaction });
+        if (bp1) coreData.bloodPotencyId = bp1.id;
+      }
+    }
+
     const created = await ModelClass.create(coreData, { transaction });
 
-    if (species !== 'VAMPIRE') {
+    if (species === 'VAMPIRE') {
+      await syncVampireCollections(created.id, payload, transaction);
+    } else {
       await syncEntityCollections(species as PopulationEntityType, created.id, payload, transaction);
       await syncSpeciesPowers(species, created.id, payload, transaction);
     }
@@ -638,7 +779,9 @@ export async function updatePopulationEntity(species: WorldSpeciesType, id: stri
     const coreData = stripCollectionKeys(payload);
     await existing.update(coreData, { transaction });
 
-    if (species !== 'VAMPIRE') {
+    if (species === 'VAMPIRE') {
+      await syncVampireCollections(id, payload, transaction);
+    } else {
       await syncEntityCollections(species as PopulationEntityType, id, payload, transaction);
       await syncSpeciesPowers(species, id, payload, transaction);
     }

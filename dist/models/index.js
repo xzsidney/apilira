@@ -206,6 +206,8 @@ DefinitionResonance_1.DefinitionResonance.hasMany(CharacterVampire_1.CharacterVa
 CharacterVampire_1.CharacterVampire.belongsTo(DefinitionResonance_1.DefinitionResonance, { foreignKey: 'resonanceId' });
 DefinitionBloodPotency_1.DefinitionBloodPotency.hasMany(CharacterVampire_1.CharacterVampire, { foreignKey: 'bloodPotencyId' });
 CharacterVampire_1.CharacterVampire.belongsTo(DefinitionBloodPotency_1.DefinitionBloodPotency, { foreignKey: 'bloodPotencyId' });
+CharacterVampire_1.CharacterVampire.belongsTo(DefinitionLocation_1.DefinitionLocation, { as: 'homeLocation', foreignKey: 'homeLocationId', constraints: false });
+CharacterVampire_1.CharacterVampire.belongsTo(DefinitionLocation_1.DefinitionLocation, { as: 'currentLocation', foreignKey: 'currentLocationId', constraints: false });
 // Associative Tables
 CharacterVampire_1.CharacterVampire.hasMany(CharacterVampireAttribute_1.CharacterVampireAttribute, { foreignKey: 'characterVampireId' });
 CharacterVampireAttribute_1.CharacterVampireAttribute.belongsTo(CharacterVampire_1.CharacterVampire, { foreignKey: 'characterVampireId' });
