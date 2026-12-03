@@ -61,6 +61,11 @@ export class CharacterVampire extends Model {
   declare status: string;
   declare threatTier: number;
   declare isUnique: boolean;
+  declare isProtected: boolean;
+  declare killedByCharacterId: string | null;
+  declare diedAt: Date | null;
+  declare deathDistrictId: string | null;
+  declare deathCause: string | null;
   declare nightMinutesSpent: number;
   declare isRestingInHaven: boolean;
   declare emergencyHavenType: string;
@@ -157,6 +162,11 @@ export function initCharacterVampire(sequelize: Sequelize) {
       status: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'ALIVE' },
       threatTier: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1 },
       isUnique: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+      isProtected: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false, field: 'is_protected' },
+      killedByCharacterId: { type: DataTypes.STRING(36), allowNull: true, field: 'killed_by_character_id' },
+      diedAt: { type: DataTypes.DATE, allowNull: true, field: 'died_at' },
+      deathDistrictId: { type: DataTypes.STRING(36), allowNull: true, field: 'death_district_id' },
+      deathCause: { type: DataTypes.STRING(255), allowNull: true, field: 'death_cause' },
       nightMinutesSpent: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
       isRestingInHaven: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
       emergencyHavenType: { type: DataTypes.STRING(50), allowNull: false, defaultValue: 'NONE' },

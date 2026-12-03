@@ -45,6 +45,21 @@ DefinitionStoryNode.init({
         type: sequelize_1.DataTypes.STRING(36),
         allowNull: true,
     },
+    requiredNpcSpecies: {
+        type: sequelize_1.DataTypes.STRING(30),
+        allowNull: true,
+        field: 'required_npc_species',
+    },
+    requiredNpcId: {
+        type: sequelize_1.DataTypes.STRING(36),
+        allowNull: true,
+        field: 'required_npc_id',
+    },
+    fallbackDeadNodeId: {
+        type: sequelize_1.DataTypes.STRING(36),
+        allowNull: true,
+        field: 'fallback_dead_node_id',
+    },
 }, {
     sequelize: database_1.default,
     modelName: 'DefinitionStoryNode',

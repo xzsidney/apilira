@@ -49,6 +49,21 @@ DefinitionStoryChoice.init({
         type: sequelize_1.DataTypes.STRING(36),
         allowNull: true,
     },
+    requiredMoney: {
+        type: sequelize_1.DataTypes.INTEGER,
+        allowNull: true,
+        field: 'required_money',
+    },
+    requiredEquipmentId: {
+        type: sequelize_1.DataTypes.STRING(36),
+        allowNull: true,
+        field: 'required_equipment_id',
+    },
+    directorOutcomeTag: {
+        type: sequelize_1.DataTypes.STRING(60),
+        allowNull: true,
+        field: 'director_outcome_tag',
+    },
 }, {
     sequelize: database_1.default,
     modelName: 'DefinitionStoryChoice',

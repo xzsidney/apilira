@@ -30,6 +30,11 @@ export interface BaseCharacterPopulationAttributes {
   threatTier: number;
   isUnique: boolean;
   tagsJson?: string[] | null;
+  isProtected?: boolean;
+  killedByCharacterId?: string | null;
+  diedAt?: Date | null;
+  deathDistrictId?: string | null;
+  deathCause?: string | null;
 }
 
 export const baseCharacterPopulationColumns = {
@@ -151,6 +156,32 @@ export const baseCharacterPopulationColumns = {
   tagsJson: {
     type: DataTypes.JSON,
     allowNull: true,
+  },
+  isProtected: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false,
+    field: 'is_protected',
+  },
+  killedByCharacterId: {
+    type: DataTypes.STRING(36),
+    allowNull: true,
+    field: 'killed_by_character_id',
+  },
+  diedAt: {
+    type: DataTypes.DATE,
+    allowNull: true,
+    field: 'died_at',
+  },
+  deathDistrictId: {
+    type: DataTypes.STRING(36),
+    allowNull: true,
+    field: 'death_district_id',
+  },
+  deathCause: {
+    type: DataTypes.STRING(255),
+    allowNull: true,
+    field: 'death_cause',
   },
 };
 

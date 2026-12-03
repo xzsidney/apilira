@@ -139,5 +139,28 @@ router.delete("/population/:species/:id", deletePopulationEntity);
 router.post("/population/relationships", createWorldRelationship);
 router.delete("/population/relationships/:id", deleteWorldRelationship);
 
+// ==================== WORLD DIRECTOR (GM) ====================
+import {
+  gmPublishManualNews,
+  gmDeleteNews,
+  gmListRules,
+  gmCreateRule,
+  gmUpdateRule,
+  gmDeleteRule,
+  gmListDistrictsState,
+  gmUpdateDistrictState,
+  gmRunMaintenance,
+} from "../controllers/WorldDirectorController";
+
+router.post("/world-director/news", gmPublishManualNews);
+router.delete("/world-director/news/:id", gmDeleteNews);
+router.get("/world-director/rules", gmListRules);
+router.post("/world-director/rules", gmCreateRule);
+router.put("/world-director/rules/:id", gmUpdateRule);
+router.delete("/world-director/rules/:id", gmDeleteRule);
+router.get("/world-director/districts", gmListDistrictsState);
+router.put("/world-director/districts/:districtId", gmUpdateDistrictState);
+router.post("/world-director/maintenance", gmRunMaintenance);
+
 export default router;
 

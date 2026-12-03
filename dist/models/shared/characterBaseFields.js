@@ -122,6 +122,32 @@ exports.baseCharacterPopulationColumns = {
         type: sequelize_1.DataTypes.JSON,
         allowNull: true,
     },
+    isProtected: {
+        type: sequelize_1.DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false,
+        field: 'is_protected',
+    },
+    killedByCharacterId: {
+        type: sequelize_1.DataTypes.STRING(36),
+        allowNull: true,
+        field: 'killed_by_character_id',
+    },
+    diedAt: {
+        type: sequelize_1.DataTypes.DATE,
+        allowNull: true,
+        field: 'died_at',
+    },
+    deathDistrictId: {
+        type: sequelize_1.DataTypes.STRING(36),
+        allowNull: true,
+        field: 'death_district_id',
+    },
+    deathCause: {
+        type: sequelize_1.DataTypes.STRING(255),
+        allowNull: true,
+        field: 'death_cause',
+    },
 };
 exports.baseCharacterPopulationIndexes = [
     { fields: ['currentLocationId'] },

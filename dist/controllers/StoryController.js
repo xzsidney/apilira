@@ -1,8 +1,10 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.processChoice = exports.resetAdventure = exports.getCharacterProgress = exports.listAdventures = exports.listStoryThemes = void 0;
+const sequelize_1 = require("sequelize");
 const models_1 = require("../models");
 const CharacterService_1 = require("../services/CharacterService");
+const WorldDirectorService_1 = require("../services/WorldDirectorService");
 const STORY_NODE_INCLUDE = [
     { model: models_1.DefinitionStoryTheme, as: 'theme' },
     {
@@ -11,6 +13,45 @@ const STORY_NODE_INCLUDE = [
         include: [{ model: models_1.DefinitionStoryTheme, as: 'theme' }],
     },
 ];
+async function resolveAndEnrichNode(node) {
+    let activeNode = node;
+    let routedViaDeadNpc = false;
+    if (activeNode.requiredNpcId && activeNode.fallbackDeadNodeId) {
+        const npcInfo = await WorldDirectorService_1.WorldDirectorService.getNpcStatus(activeNode.requiredNpcId, activeNode.requiredNpcSpecies);
+        if (npcInfo && npcInfo.status === 'DEAD') {
+            const fallback = await models_1.DefinitionStoryNode.findByPk(activeNode.fallbackDeadNodeId, {
+                include: STORY_NODE_INCLUDE,
+            });
+            if (fallback) {
+                activeNode = fallback;
+                routedViaDeadNpc = true;
+            }
+        }
+    }
+    const nodeJson = activeNode.toJSON();
+    nodeJson.routedViaDeadNpc = routedViaDeadNpc;
+    const choices = Array.isArray(nodeJson.choices) ? nodeJson.choices : [];
+    const eqIds = choices
+        .map((c) => c.requiredEquipmentId)
+        .filter((id) => typeof id === 'string' && id.length > 0);
+    if (eqIds.length > 0) {
+        const equips = await models_1.DefinitionEquipment.findAll({
+            where: { id: { [sequelize_1.Op.in]: eqIds } },
+            attributes: ['id', 'name'],
+        });
+        const eqMap = new Map(equips.map((e) => [e.id, e.name]));
+        nodeJson.choices = choices.map((c) => ({
+            ...c,
+            requiredEquipmentName: c.requiredEquipmentId ? eqMap.get(c.requiredEquipmentId) || 'Equipamento Especial' : null,
+        }));
+    }
+    return {
+        nodeData: nodeJson,
+        resolvedNodeId: activeNode.id,
+        isEnding: Boolean(activeNode.isEnding),
+        routedViaDeadNpc,
+    };
+}
 const listStoryThemes = async (_req, res) => {
     try {
         const themes = await models_1.DefinitionStoryTheme.findAll({
@@ -116,10 +157,15 @@ const getCharacterProgress = async (req, res) => {
             progress.currentNodeId = startingNode.id;
             await progress.save();
         }
+        const resolved = await resolveAndEnrichNode(currentNode);
+        if (resolved.routedViaDeadNpc && !resolved.isEnding) {
+            progress.currentNodeId = resolved.resolvedNodeId;
+            await progress.save();
+        }
         return res.status(200).json({
             adventure,
             progress,
-            currentNode
+            currentNode: resolved.nodeData
         });
     }
     catch (error) {
@@ -202,6 +248,7 @@ const processChoice = async (req, res) => {
         }
         let nextNodeId = choice.successNodeId;
         let rollDetails = null;
+        const currentNodeBefore = await models_1.DefinitionStoryNode.findByPk(progress.currentNodeId);
         // Buscar personagem para estatísticas vitais e atributos/perícias
         const character = await models_1.CharacterVampire.findByPk(characterId, {
             include: [
@@ -211,6 +258,32 @@ const processChoice = async (req, res) => {
         });
         if (!character) {
             return res.status(404).json({ error: 'Character not found' });
+        }
+        // Validação de requisitos de preparação (Dinheiro e Equipamento)
+        if (choice.requiredMoney && choice.requiredMoney > 0) {
+            if ((character.money || 0) < choice.requiredMoney) {
+                return res.status(400).json({
+                    error: `Recursos insuficientes: esta escolha requer R$ ${choice.requiredMoney}. Você pode acumular dinheiro em Missões AFK.`,
+                });
+            }
+        }
+        if (choice.requiredEquipmentId) {
+            const ownedItem = await models_1.CharacterVampireEquipment.findOne({
+                where: {
+                    characterVampireId: characterId,
+                    definitionEquipmentId: choice.requiredEquipmentId,
+                    quantity: { [sequelize_1.Op.gt]: 0 },
+                },
+            });
+            if (!ownedItem) {
+                const eqDef = await models_1.DefinitionEquipment.findByPk(choice.requiredEquipmentId, { attributes: ['name'] });
+                return res.status(400).json({
+                    error: `Equipamento obrigatório ausente: ${eqDef?.name || 'Item especial'}. Consiga em Missões AFK ou no Mercado Negro.`,
+                });
+            }
+        }
+        if (choice.requiredMoney && choice.requiredMoney > 0) {
+            await CharacterService_1.CharacterService.applyImpact(characterId, { money: -choice.requiredMoney });
         }
         // Se houver requisito de teste de dados V5
         if (choice.attributeReq || choice.skillReq) {
@@ -314,11 +387,58 @@ const processChoice = async (req, res) => {
         if (!nextNodeId) {
             return res.status(400).json({ error: 'A escolha não aponta para nenhum nó de destino' });
         }
-        const newNode = await models_1.DefinitionStoryNode.findByPk(nextNodeId, {
+        const rawNewNode = await models_1.DefinitionStoryNode.findByPk(nextNodeId, {
             include: STORY_NODE_INCLUDE
         });
+        if (!rawNewNode) {
+            return res.status(404).json({ error: 'Nó de destino não encontrado' });
+        }
+        const resolvedNext = await resolveAndEnrichNode(rawNewNode);
+        const newNode = resolvedNext.nodeData;
+        const isChoiceSuccessful = rollDetails ? Boolean(rollDetails.isVictory) : true;
+        const directorNotes = [];
+        // Consequências do World Director em escolhas de Crônica
+        if (isChoiceSuccessful && choice.directorOutcomeTag) {
+            if (choice.directorOutcomeTag === 'KILL_TARGET' && currentNodeBefore?.requiredNpcId) {
+                const deathRes = await WorldDirectorService_1.WorldDirectorService.applySoftDeath({
+                    species: currentNodeBefore.requiredNpcSpecies || null,
+                    npcId: currentNodeBefore.requiredNpcId,
+                    districtId: character.currentLocationId || null,
+                    killerCharacterId: character.id,
+                    killerCharacterName: character.name,
+                    deathCause: `Eliminado durante a crônica "${adventure.title}"`,
+                    idempotencyKey: `STORY_KILL:${character.id}:${choice.id}:${currentNodeBefore.requiredNpcId}`,
+                });
+                if (deathRes.applied && deathRes.npcName) {
+                    directorNotes.push(`💀 ${deathRes.npcName} morreu no mundo compartilhado (Soft-Death). A Gazeta publicou o ocorrido.`);
+                }
+                if (deathRes.butterflyNotes.length > 0) {
+                    directorNotes.push(...deathRes.butterflyNotes);
+                }
+            }
+            else if (choice.directorOutcomeTag === 'BRIBE' || choice.directorOutcomeTag === 'CLEANUP_TAGS') {
+                const cleared = await WorldDirectorService_1.WorldDirectorService.clearCharacterTags(characterId, [
+                    'PROCURADO_POLICIA',
+                    'DETIDO_DELEGACIA',
+                    'FERIDO_GRAVE',
+                ]);
+                if (cleared > 0) {
+                    directorNotes.push('🧹 Suborno/acordo efetivado: suas marcas de procurado foram arquivadas.');
+                }
+            }
+        }
+        if (rollDetails?.hasMessyCritical || rollDetails?.hasBestialFailure) {
+            await WorldDirectorService_1.WorldDirectorService.processEvent({
+                triggerEvent: rollDetails.hasMessyCritical ? 'MESSY_CRITICAL' : 'BESTIAL_FAILURE',
+                idempotencyKey: `STORY_CHOICE:${characterId}:${choice.id}:${Date.now()}`,
+                characterId,
+                characterName: character.name,
+                districtId: character.currentLocationId || null,
+                missionTitle: adventure.title,
+            });
+        }
         let rewardsSummary = null;
-        if (newNode && newNode.isEnding) {
+        if (resolvedNext.isEnding) {
             // Recompensas de conclusão da crônica
             const impact = {
                 exp: 8,
@@ -334,7 +454,7 @@ const processChoice = async (req, res) => {
             // Registrar histórico no diário do personagem para aparecer no Hub
             await CharacterService_1.CharacterService.logActivity(characterId, 'STORY_ADVENTURE', adventureId, {
                 title: adventure.title,
-                endingNodeId: newNode.id,
+                endingNodeId: resolvedNext.resolvedNodeId,
                 success: true,
                 endingText: newNode.narrativeText,
                 rewards: rewardsSummary,
@@ -351,7 +471,7 @@ const processChoice = async (req, res) => {
             await progress.destroy();
         }
         else {
-            progress.currentNodeId = nextNodeId;
+            progress.currentNodeId = resolvedNext.resolvedNodeId;
             await progress.save();
         }
         // Buscar personagem atualizado
@@ -361,7 +481,8 @@ const processChoice = async (req, res) => {
             rollDetails,
             newNode,
             rewards: rewardsSummary,
-            progress: newNode?.isEnding ? null : progress,
+            directorNotes,
+            progress: resolvedNext.isEnding ? null : progress,
             character: updatedCharacter
         });
     }

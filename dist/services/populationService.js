@@ -61,6 +61,7 @@ function toUnifiedDTO(species, row) {
         activeSchedule: row.activeSchedule ?? 'BOTH',
         isNpc: Boolean(row.isNpc),
         isUnique: row.isUnique !== undefined ? Boolean(row.isUnique) : true,
+        isProtected: Boolean(row.isProtected),
         currentLocationId: row.currentLocationId ?? null,
         homeLocationId: row.homeLocationId ?? null,
     };

@@ -11,9 +11,12 @@ export interface DefinitionStoryNodeAttributes {
   leftCharacterImageUrl?: string;
   rightCharacterImageUrl?: string;
   themeId?: string | null;
+  requiredNpcSpecies?: string | null;
+  requiredNpcId?: string | null;
+  fallbackDeadNodeId?: string | null;
 }
 
-export interface DefinitionStoryNodeCreationAttributes extends Optional<DefinitionStoryNodeAttributes, 'id' | 'isEnding' | 'backgroundImageUrl' | 'speakerName' | 'leftCharacterImageUrl' | 'rightCharacterImageUrl' | 'themeId'> {}
+export interface DefinitionStoryNodeCreationAttributes extends Optional<DefinitionStoryNodeAttributes, 'id' | 'isEnding' | 'backgroundImageUrl' | 'speakerName' | 'leftCharacterImageUrl' | 'rightCharacterImageUrl' | 'themeId' | 'requiredNpcSpecies' | 'requiredNpcId' | 'fallbackDeadNodeId'> {}
 
 class DefinitionStoryNode extends Model<DefinitionStoryNodeAttributes, DefinitionStoryNodeCreationAttributes> implements DefinitionStoryNodeAttributes {
   declare id: string;
@@ -25,6 +28,9 @@ class DefinitionStoryNode extends Model<DefinitionStoryNodeAttributes, Definitio
   declare leftCharacterImageUrl?: string;
   declare rightCharacterImageUrl?: string;
   declare themeId?: string | null;
+  declare requiredNpcSpecies?: string | null;
+  declare requiredNpcId?: string | null;
+  declare fallbackDeadNodeId?: string | null;
 }
 
 DefinitionStoryNode.init(
@@ -65,6 +71,21 @@ DefinitionStoryNode.init(
     themeId: {
       type: DataTypes.STRING(36),
       allowNull: true,
+    },
+    requiredNpcSpecies: {
+      type: DataTypes.STRING(30),
+      allowNull: true,
+      field: 'required_npc_species',
+    },
+    requiredNpcId: {
+      type: DataTypes.STRING(36),
+      allowNull: true,
+      field: 'required_npc_id',
+    },
+    fallbackDeadNodeId: {
+      type: DataTypes.STRING(36),
+      allowNull: true,
+      field: 'fallback_dead_node_id',
     },
   },
   {

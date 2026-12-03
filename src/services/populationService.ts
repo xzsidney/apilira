@@ -62,6 +62,7 @@ export interface UnifiedPopulationDTO {
   activeSchedule: 'DAY' | 'NIGHT' | 'BOTH';
   isNpc: boolean;
   isUnique: boolean;
+  isProtected: boolean;
   currentLocationId: string | null;
   homeLocationId: string | null;
 }
@@ -124,6 +125,7 @@ function toUnifiedDTO(species: WorldSpeciesType, row: any): UnifiedPopulationDTO
     activeSchedule: row.activeSchedule ?? 'BOTH',
     isNpc: Boolean(row.isNpc),
     isUnique: row.isUnique !== undefined ? Boolean(row.isUnique) : true,
+    isProtected: Boolean(row.isProtected),
     currentLocationId: row.currentLocationId ?? null,
     homeLocationId: row.homeLocationId ?? null,
   };

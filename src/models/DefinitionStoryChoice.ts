@@ -12,9 +12,12 @@ export interface DefinitionStoryChoiceAttributes {
   failureNodeId?: string;
   customStyle?: string;
   themeId?: string | null;
+  requiredMoney?: number | null;
+  requiredEquipmentId?: string | null;
+  directorOutcomeTag?: string | null;
 }
 
-export interface DefinitionStoryChoiceCreationAttributes extends Optional<DefinitionStoryChoiceAttributes, 'id' | 'attributeReq' | 'skillReq' | 'difficulty' | 'successNodeId' | 'failureNodeId' | 'customStyle' | 'themeId'> {}
+export interface DefinitionStoryChoiceCreationAttributes extends Optional<DefinitionStoryChoiceAttributes, 'id' | 'attributeReq' | 'skillReq' | 'difficulty' | 'successNodeId' | 'failureNodeId' | 'customStyle' | 'themeId' | 'requiredMoney' | 'requiredEquipmentId' | 'directorOutcomeTag'> {}
 
 class DefinitionStoryChoice extends Model<DefinitionStoryChoiceAttributes, DefinitionStoryChoiceCreationAttributes> implements DefinitionStoryChoiceAttributes {
   declare id: string;
@@ -27,6 +30,9 @@ class DefinitionStoryChoice extends Model<DefinitionStoryChoiceAttributes, Defin
   declare failureNodeId?: string;
   declare customStyle?: string;
   declare themeId?: string | null;
+  declare requiredMoney?: number | null;
+  declare requiredEquipmentId?: string | null;
+  declare directorOutcomeTag?: string | null;
 }
 
 DefinitionStoryChoice.init(
@@ -71,6 +77,21 @@ DefinitionStoryChoice.init(
     themeId: {
       type: DataTypes.STRING(36),
       allowNull: true,
+    },
+    requiredMoney: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      field: 'required_money',
+    },
+    requiredEquipmentId: {
+      type: DataTypes.STRING(36),
+      allowNull: true,
+      field: 'required_equipment_id',
+    },
+    directorOutcomeTag: {
+      type: DataTypes.STRING(60),
+      allowNull: true,
+      field: 'director_outcome_tag',
     },
   },
   {

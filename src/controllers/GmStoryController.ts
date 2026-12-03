@@ -183,7 +183,10 @@ export const createNode = async (req: AuthenticatedRequest, res: Response) => {
       leftCharacterImageUrl, 
       rightCharacterImageUrl, 
       isEnding,
-      themeId
+      themeId,
+      requiredNpcSpecies,
+      requiredNpcId,
+      fallbackDeadNodeId
     } = req.body;
     const userId = req.userId;
     const isLeadMaster = userId === "37339df8-b042-458d-8d9c-d15cf18adbd8" || req.userRole === "ADMIN";
@@ -208,7 +211,10 @@ export const createNode = async (req: AuthenticatedRequest, res: Response) => {
       leftCharacterImageUrl: leftCharacterImageUrl || null,
       rightCharacterImageUrl: rightCharacterImageUrl || null,
       isEnding: !!isEnding,
-      themeId: themeId || null
+      themeId: themeId || null,
+      requiredNpcSpecies: requiredNpcSpecies || null,
+      requiredNpcId: requiredNpcId || null,
+      fallbackDeadNodeId: fallbackDeadNodeId || null
     });
 
     // Se for o primeiro nó criado na aventura, define automaticamente como firstNodeId
@@ -234,7 +240,10 @@ export const updateNode = async (req: AuthenticatedRequest, res: Response) => {
       leftCharacterImageUrl, 
       rightCharacterImageUrl, 
       isEnding,
-      themeId
+      themeId,
+      requiredNpcSpecies,
+      requiredNpcId,
+      fallbackDeadNodeId
     } = req.body;
     const userId = req.userId;
     const isLeadMaster = userId === "37339df8-b042-458d-8d9c-d15cf18adbd8" || req.userRole === "ADMIN";
@@ -259,6 +268,9 @@ export const updateNode = async (req: AuthenticatedRequest, res: Response) => {
     node.rightCharacterImageUrl = rightCharacterImageUrl !== undefined ? (rightCharacterImageUrl || null) : node.rightCharacterImageUrl;
     node.isEnding = isEnding !== undefined ? !!isEnding : node.isEnding;
     node.themeId = themeId !== undefined ? (themeId || null) : node.themeId;
+    node.requiredNpcSpecies = requiredNpcSpecies !== undefined ? (requiredNpcSpecies || null) : node.requiredNpcSpecies;
+    node.requiredNpcId = requiredNpcId !== undefined ? (requiredNpcId || null) : node.requiredNpcId;
+    node.fallbackDeadNodeId = fallbackDeadNodeId !== undefined ? (fallbackDeadNodeId || null) : node.fallbackDeadNodeId;
 
     await node.save();
     return res.status(200).json(node);
@@ -317,7 +329,10 @@ export const createChoice = async (req: AuthenticatedRequest, res: Response) => 
       successNodeId, 
       failureNodeId, 
       customStyle,
-      themeId
+      themeId,
+      requiredMoney,
+      requiredEquipmentId,
+      directorOutcomeTag
     } = req.body;
     const userId = req.userId;
     const isLeadMaster = userId === "37339df8-b042-458d-8d9c-d15cf18adbd8" || req.userRole === "ADMIN";
@@ -348,7 +363,10 @@ export const createChoice = async (req: AuthenticatedRequest, res: Response) => 
       successNodeId: successNodeId || null,
       failureNodeId: failureNodeId || null,
       customStyle: customStyle || null,
-      themeId: themeId || null
+      themeId: themeId || null,
+      requiredMoney: requiredMoney !== undefined && requiredMoney !== '' && requiredMoney !== null ? parseInt(requiredMoney, 10) : null,
+      requiredEquipmentId: requiredEquipmentId || null,
+      directorOutcomeTag: directorOutcomeTag || null
     });
 
     return res.status(201).json(choice);
@@ -369,7 +387,10 @@ export const updateChoice = async (req: AuthenticatedRequest, res: Response) => 
       successNodeId, 
       failureNodeId, 
       customStyle,
-      themeId
+      themeId,
+      requiredMoney,
+      requiredEquipmentId,
+      directorOutcomeTag
     } = req.body;
     const userId = req.userId;
     const isLeadMaster = userId === "37339df8-b042-458d-8d9c-d15cf18adbd8" || req.userRole === "ADMIN";
@@ -400,6 +421,9 @@ export const updateChoice = async (req: AuthenticatedRequest, res: Response) => 
     choice.failureNodeId = failureNodeId !== undefined ? (failureNodeId || null) : choice.failureNodeId;
     choice.customStyle = customStyle !== undefined ? (customStyle || null) : choice.customStyle;
     choice.themeId = themeId !== undefined ? (themeId || null) : choice.themeId;
+    choice.requiredMoney = requiredMoney !== undefined ? (requiredMoney !== '' && requiredMoney !== null ? parseInt(requiredMoney, 10) : null) : choice.requiredMoney;
+    choice.requiredEquipmentId = requiredEquipmentId !== undefined ? (requiredEquipmentId || null) : choice.requiredEquipmentId;
+    choice.directorOutcomeTag = directorOutcomeTag !== undefined ? (directorOutcomeTag || null) : choice.directorOutcomeTag;
 
     await choice.save();
     return res.status(200).json(choice);

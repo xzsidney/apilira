@@ -85,4 +85,15 @@ router.put("/population/:species/:id", populationController_1.updatePopulationEn
 router.delete("/population/:species/:id", populationController_1.deletePopulationEntity);
 router.post("/population/relationships", populationController_1.createWorldRelationship);
 router.delete("/population/relationships/:id", populationController_1.deleteWorldRelationship);
+// ==================== WORLD DIRECTOR (GM) ====================
+const WorldDirectorController_1 = require("../controllers/WorldDirectorController");
+router.post("/world-director/news", WorldDirectorController_1.gmPublishManualNews);
+router.delete("/world-director/news/:id", WorldDirectorController_1.gmDeleteNews);
+router.get("/world-director/rules", WorldDirectorController_1.gmListRules);
+router.post("/world-director/rules", WorldDirectorController_1.gmCreateRule);
+router.put("/world-director/rules/:id", WorldDirectorController_1.gmUpdateRule);
+router.delete("/world-director/rules/:id", WorldDirectorController_1.gmDeleteRule);
+router.get("/world-director/districts", WorldDirectorController_1.gmListDistrictsState);
+router.put("/world-director/districts/:districtId", WorldDirectorController_1.gmUpdateDistrictState);
+router.post("/world-director/maintenance", WorldDirectorController_1.gmRunMaintenance);
 exports.default = router;

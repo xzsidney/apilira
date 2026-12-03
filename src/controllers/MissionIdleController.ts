@@ -721,6 +721,13 @@ export const resolveMission = async (req: Request, res: Response) => {
 
       activeMission.status = 'COMPLETED';
 
+      if (missionDef.directorContext === 'CLEANUP') {
+        const clearedCount = await WorldDirectorService.clearCharacterTags(character.id);
+        if (clearedCount > 0) {
+          report.finalChanges.push(`🧹 Contramedida concluída: ${clearedCount} marca(s) de procurado/bloqueio foram limpas da sua ficha.`);
+        }
+      }
+
       if (report.isMessyCritical && missionDef.category !== 'RECON') {
         const messyRes = await WorldDirectorService.processEvent({
           triggerEvent: 'MESSY_CRITICAL',
@@ -734,6 +741,21 @@ export const resolveMission = async (req: Request, res: Response) => {
         });
         if (messyRes.tagsApplied.length > 0 || messyRes.newsCreated > 0 || messyRes.newsGrouped > 0) {
           report.finalChanges.push(`🩸 Crítico Despudorado! Sua brutalidade deixou rastros comentados na SchreckNET.`);
+        }
+        if (missionDef.category === 'HUNT' || missionDef.directorContext === 'HUNT') {
+          const huntDeath = await WorldDirectorService.applySoftDeath({
+            districtId: missionDef.locationId || null,
+            killerCharacterId: character.id,
+            killerCharacterName: character.name,
+            deathCause: 'Ataque brutal durante caçada (Crítico Bestial)',
+            idempotencyKey: `HUNT_DEATH:${activeMission.id}`,
+          });
+          if (huntDeath.applied && huntDeath.npcName) {
+            report.finalChanges.push(`💀 Vítima fatal na caçada: ${huntDeath.npcName} morreu no bairro.`);
+          }
+          if (huntDeath.butterflyNotes.length > 0) {
+            report.finalChanges.push(...huntDeath.butterflyNotes);
+          }
         }
       } else {
         await WorldDirectorService.processEvent({
@@ -817,6 +839,22 @@ export const resolveMission = async (req: Request, res: Response) => {
         }
         if (directorRes.heatDeltaApplied > 0) {
           report.finalChanges.push(`📺 O incidente aumentou o alerta policial em ${report.targetLocation || 'Nocturna'} (+${directorRes.heatDeltaApplied} Heat).`);
+        }
+
+        if (report.isBestialFailure && (missionDef.category === 'HUNT' || missionDef.directorContext === 'HUNT')) {
+          const huntDeath = await WorldDirectorService.applySoftDeath({
+            districtId: missionDef.locationId || null,
+            killerCharacterId: character.id,
+            killerCharacterName: character.name,
+            deathCause: 'Descontrole da Besta durante caçada (Falha Bestial)',
+            idempotencyKey: `HUNT_DEATH:${activeMission.id}`,
+          });
+          if (huntDeath.applied && huntDeath.npcName) {
+            report.finalChanges.push(`💀 A Besta fez uma vítima fatal: ${huntDeath.npcName} morreu no bairro.`);
+          }
+          if (huntDeath.butterflyNotes.length > 0) {
+            report.finalChanges.push(...huntDeath.butterflyNotes);
+          }
         }
       }
 
