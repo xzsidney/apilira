@@ -15,6 +15,7 @@ import {
   upgradeHaven,
   establishInitialHaven
 } from '../controllers/characterVampireController';
+import { getCharacterStatusTags } from '../controllers/WorldDirectorController';
 import { authMiddleware } from '../middlewares/authMiddleware';
 
 const router = Router();
@@ -30,8 +31,9 @@ router.put('/:id', updateCharacterVampire);
 router.delete('/:id', deleteCharacterVampire);
 router.post('/:id/awaken', awakenCharacterVampire);
 
-// Histórico de Atividades
+// Histórico de Atividades & Tags de Status (World Director)
 router.get('/:id/activities', getCharacterActivityLogs);
+router.get('/:id/tags', getCharacterStatusTags);
 
 // Equipamentos & Arsenal
 router.post('/:id/equipments', buyEquipment);

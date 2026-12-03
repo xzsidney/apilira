@@ -6,6 +6,7 @@ const models_1 = require("../models");
 const NightCycleService_1 = require("./NightCycleService");
 const missionRequirementsService_1 = require("./missionRequirementsService");
 const weatherService_1 = require("./weatherService");
+const WorldDirectorService_1 = require("./WorldDirectorService");
 class ExplorationError extends Error {
     statusCode;
     constructor(statusCode, message) {
@@ -101,6 +102,12 @@ async function startDistrictExploration(characterId, locationId) {
     if (!location || location.level !== 3) {
         throw new ExplorationError(404, 'Bairro não encontrado.');
     }
+    // World Director: checa bloqueio por Tag e penalidade territorial/pessoal
+    const directorModifiers = await WorldDirectorService_1.WorldDirectorService.getCharacterOperationalModifiers(characterId, location.id);
+    if (directorModifiers.blocksStreetOps) {
+        const blockingTag = directorModifiers.activeTags.find((t) => t.blocksStreetOps);
+        throw new ExplorationError(403, `Exploração bloqueada pela marca "${blockingTag?.label || 'Impedido'}". Aguarde recuperação antes de sair às ruas.`);
+    }
     // Reaproveita ou cria registro técnico DefinitionMissionIdle para EXPLORE
     let exploreMission = await models_1.DefinitionMissionIdle.findOne({
         where: { locationId: location.id, category: 'EXPLORE' },
@@ -185,11 +192,12 @@ async function startDistrictExploration(characterId, locationId) {
     let simulatedMoney = character.money || 0;
     let simulatedHunger = character.hunger || 0;
     let passedSteps = 0;
+    const effectiveDifficulty = Math.min(9, 6 + directorModifiers.totalDifficultyModifier);
     for (const cfg of stepConfigs) {
         const attrVal = getAttrVal(cfg.attr);
         const skillVal = getSkillVal(cfg.skill);
         const numDice = Math.max(2, attrVal + skillVal);
-        const { rolls, successes } = rollD10Pool(numDice, 6);
+        const { rolls, successes } = rollD10Pool(numDice, effectiveDifficulty);
         const passed = successes > 0;
         let outcomeBadge = '';
         let narrative = '';
@@ -285,6 +293,8 @@ async function startDistrictExploration(characterId, locationId) {
         weather,
         isSuccess: passedSteps >= 1,
         unlocksDistrict: wasRumor && passedSteps >= 2,
+        districtHeatLevel: directorModifiers.districtHeatLevel,
+        directorDifficultyModifier: directorModifiers.totalDifficultyModifier,
         transitMinutes: transit.transitMinutesInGame,
         missionInGameMinutes,
         departureLocation: transit.fromLocationName,

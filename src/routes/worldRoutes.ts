@@ -6,6 +6,10 @@ import {
   getMageCatalog,
   getLocationPopulation,
 } from '../controllers/populationController';
+import {
+  getWorldNews,
+  getWorldDistrictsState,
+} from '../controllers/WorldDirectorController';
 
 const router = Router();
 
@@ -16,5 +20,9 @@ router.get('/catalogs/mage', getMageCatalog);
 
 // Mundo Vivo — População do Bairro (autenticado)
 router.get('/locations/:locationId/population', authMiddleware, getLocationPopulation);
+
+// World Director — Feed de Notícias & Estado dos Distritos (autenticado)
+router.get('/news', authMiddleware, getWorldNews);
+router.get('/districts-state', authMiddleware, getWorldDistrictsState);
 
 export default router;

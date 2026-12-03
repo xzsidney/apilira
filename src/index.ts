@@ -5,6 +5,7 @@ dotenv.config();
 
 import app from "./app";
 import { initFamilySocket } from "./services/familySocketService";
+import { WorldDirectorService } from "./services/WorldDirectorService";
 
 const PORT = process.env.PORT || 3001;
 
@@ -27,5 +28,18 @@ server.listen(PORT, () => {
   console.log(`  LiraRPG API + WebSockets rodando em http://localhost:${PORT}`);
   console.log(`  Ambiente: ${process.env.NODE_ENV || "development"}`);
   console.log(`===============================================`);
+
+  // Rotina leve de manutenção do World Director (expira tags vencidas e esfria bairros)
+  setTimeout(() => {
+    WorldDirectorService.runMaintenance().catch((err) =>
+      console.error("[WorldDirector] Erro na manutenção inicial:", err)
+    );
+  }, 15_000);
+
+  setInterval(() => {
+    WorldDirectorService.runMaintenance().catch((err) =>
+      console.error("[WorldDirector] Erro na manutenção periódica:", err)
+    );
+  }, 60 * 60 * 1000);
 });
 

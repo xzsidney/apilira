@@ -75,6 +75,10 @@ import CharacterWerewolfRite from './CharacterWerewolfRite';
 import CharacterMageSphere from './CharacterMageSphere';
 import CharacterMageRote from './CharacterMageRote';
 import WorldRelationship from './WorldRelationship';
+import WorldDistrictState from './WorldDistrictState';
+import WorldNewsFeed from './WorldNewsFeed';
+import WorldDirectorRule from './WorldDirectorRule';
+import CharacterStatusTag from './CharacterStatusTag';
 
 // Initialize models
 initUser(sequelize);
@@ -332,6 +336,19 @@ CharacterEntityBackground.belongsTo(DefinitionBackground, { as: 'definitionBackg
 CharacterEntityMeritFlaw.belongsTo(DefinitionMeritFlaw, { as: 'definitionMeritFlaw', foreignKey: 'definitionMeritFlawId', constraints: false });
 CharacterEntityEquipment.belongsTo(DefinitionEquipment, { as: 'definitionEquipment', foreignKey: 'definitionEquipmentId', constraints: false });
 
+// --- World Director Associations (constraints: false) ---
+DefinitionLocation.hasOne(WorldDistrictState, { as: 'districtState', foreignKey: 'districtId', constraints: false });
+WorldDistrictState.belongsTo(DefinitionLocation, { as: 'district', foreignKey: 'districtId', constraints: false });
+
+WorldNewsFeed.belongsTo(DefinitionLocation, { as: 'district', foreignKey: 'districtId', constraints: false });
+WorldNewsFeed.belongsTo(CharacterVampire, { as: 'relatedCharacter', foreignKey: 'relatedCharacterId', constraints: false });
+WorldNewsFeed.belongsTo(WorldDirectorRule, { as: 'rule', foreignKey: 'ruleId', constraints: false });
+
+CharacterVampire.hasMany(CharacterStatusTag, { as: 'statusTags', foreignKey: 'characterId', constraints: false });
+CharacterStatusTag.belongsTo(CharacterVampire, { as: 'character', foreignKey: 'characterId', constraints: false });
+CharacterStatusTag.belongsTo(DefinitionLocation, { as: 'district', foreignKey: 'districtId', constraints: false });
+CharacterStatusTag.belongsTo(WorldNewsFeed, { as: 'sourceNews', foreignKey: 'sourceNewsId', constraints: false });
+
 // Export
 export { 
   sequelize, 
@@ -408,6 +425,10 @@ export {
   CharacterWerewolfRite,
   CharacterMageSphere,
   CharacterMageRote,
-  WorldRelationship
+  WorldRelationship,
+  WorldDistrictState,
+  WorldNewsFeed,
+  WorldDirectorRule,
+  CharacterStatusTag
 };
 

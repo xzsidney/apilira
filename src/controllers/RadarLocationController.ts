@@ -9,11 +9,13 @@ import {
   CharacterVampireAttribute,
   CharacterVampireSkill,
   DefinitionAttribute,
-  DefinitionSkill
+  DefinitionSkill,
+  WorldDistrictState
 } from '../models/index';
 import { Op } from 'sequelize';
 import { NightCycleService } from '../services/NightCycleService';
 import { ExplorationError, startDistrictExploration } from '../services/districtExplorationService';
+import { computeHeatDifficultyPenalty } from '../services/WorldDirectorService';
 
 export const getRadarLocations = async (req: Request, res: Response) => {
   try {
@@ -62,6 +64,19 @@ export const getRadarLocations = async (req: Request, res: Response) => {
         include: [{ model: DefinitionMissionIdleAction, as: 'Actions' }]
       });
 
+      // Busca o estado dinâmico (heat_level / scarcity) dos distritos
+      const districtStates = await WorldDistrictState.findAll();
+      const districtStateMap = new Map(
+        districtStates.map((s: any) => [
+          String(s.districtId),
+          {
+            heatLevel: s.heatLevel || 0,
+            scarcity: s.scarcity || 0,
+            difficultyPenalty: computeHeatDifficultyPenalty(s.heatLevel || 0),
+          },
+        ])
+      );
+
       // Busca as zonas (level 2) com seus bairros (children)
       const zones = await DefinitionLocation.findAll({
         where: { level: 2 },
@@ -107,10 +122,16 @@ export const getRadarLocations = async (req: Request, res: Response) => {
 
           // Nível 3: EXPLORADO (DISCOVERED / DOMINATED)
           const locationMissions = allMissions.filter(m => (m as any).locationId === child.id);
+          const worldState = districtStateMap.get(String(child.id)) || {
+            heatLevel: 0,
+            scarcity: 0,
+            difficultyPenalty: 0,
+          };
 
           visibleChildren.push({
             ...child,
             knownStatus: 'DISCOVERED',
+            worldState,
             missions: locationMissions
           });
         }

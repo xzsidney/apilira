@@ -14,9 +14,11 @@ export interface DefinitionMissionIdleAttributes {
   penaltiesJson: any;
   category: string;
   maxCompletions?: number | null;
+  cooldownMinutes?: number;
+  directorContext?: string | null;
 }
 
-export interface DefinitionMissionIdleCreationAttributes extends Optional<DefinitionMissionIdleAttributes, 'id' | 'userId' | 'locationId' | 'allowedRequirements' | 'rewardsJson' | 'penaltiesJson' | 'maxCompletions'> {}
+export interface DefinitionMissionIdleCreationAttributes extends Optional<DefinitionMissionIdleAttributes, 'id' | 'userId' | 'locationId' | 'allowedRequirements' | 'rewardsJson' | 'penaltiesJson' | 'maxCompletions' | 'cooldownMinutes' | 'directorContext'> {}
 
 class DefinitionMissionIdle extends Model<DefinitionMissionIdleAttributes, DefinitionMissionIdleCreationAttributes> implements DefinitionMissionIdleAttributes {
   declare id: string;
@@ -31,6 +33,8 @@ class DefinitionMissionIdle extends Model<DefinitionMissionIdleAttributes, Defin
   declare penaltiesJson: any;
   declare category: string;
   declare maxCompletions: number | null;
+  declare cooldownMinutes: number;
+  declare directorContext: string | null;
 }
 
 DefinitionMissionIdle.init(
@@ -85,6 +89,18 @@ DefinitionMissionIdle.init(
       type: DataTypes.INTEGER,
       allowNull: true,
       defaultValue: null,
+    },
+    cooldownMinutes: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
+      field: 'cooldown_minutes',
+    },
+    directorContext: {
+      type: DataTypes.STRING(80),
+      allowNull: true,
+      defaultValue: null,
+      field: 'director_context',
     }
   },
   {

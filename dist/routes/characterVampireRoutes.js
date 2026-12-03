@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
 const characterVampireController_1 = require("../controllers/characterVampireController");
+const WorldDirectorController_1 = require("../controllers/WorldDirectorController");
 const authMiddleware_1 = require("../middlewares/authMiddleware");
 const router = (0, express_1.Router)();
 // Todas as rotas de personagem requerem estar logado
@@ -13,8 +14,9 @@ router.get('/:id', characterVampireController_1.getCharacterVampireById);
 router.put('/:id', characterVampireController_1.updateCharacterVampire);
 router.delete('/:id', characterVampireController_1.deleteCharacterVampire);
 router.post('/:id/awaken', characterVampireController_1.awakenCharacterVampire);
-// Histórico de Atividades
+// Histórico de Atividades & Tags de Status (World Director)
 router.get('/:id/activities', characterVampireController_1.getCharacterActivityLogs);
+router.get('/:id/tags', WorldDirectorController_1.getCharacterStatusTags);
 // Equipamentos & Arsenal
 router.post('/:id/equipments', characterVampireController_1.buyEquipment);
 router.put('/:id/equipments/:equipmentId/equip', characterVampireController_1.toggleEquipEquipment);

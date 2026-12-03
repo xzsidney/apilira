@@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.FamilyCharacterSkill = exports.FamilyClassSkill = exports.FamilyAchievement = exports.FamilyStoryChoice = exports.FamilyStoryNode = exports.FamilyStoryAdventure = exports.FamilyActiveMission = exports.FamilyLocation = exports.FamilyShopItem = exports.FamilyBattleParticipant = exports.FamilyBattle = exports.FamilyTaskLog = exports.FamilyTask = exports.FamilyCharacter = exports.CharacterActivityLog = exports.CharacterStoryProgress = exports.DefinitionStoryTheme = exports.DefinitionStoryChoice = exports.DefinitionStoryNode = exports.DefinitionStoryAdventure = exports.DefinitionMissionIdleAction = exports.CharacterActiveMission = exports.DefinitionMissionIdle = exports.CharacterHaven = exports.CharacterKnownLocation = exports.DefinitionLocation = exports.CreationPackageItem = exports.CreationPackage = exports.CharacterVampireEquipment = exports.CharacterVampireBackground = exports.CharacterVampireMeritFlaw = exports.CharacterVampirePower = exports.CharacterVampireDiscipline = exports.CharacterVampireSkill = exports.CharacterVampireAttribute = exports.CharacterVampire = exports.DefinitionBloodPotency = exports.DefinitionDisciplinePower = exports.DefinitionDiscipline = exports.DefinitionResonance = exports.DefinitionPredator = exports.DefinitionClan = exports.DefinitionBackground = exports.DefinitionEquipment = exports.DefinitionMeritFlaw = exports.DefinitionArchetype = exports.DefinitionSkill = exports.DefinitionAttribute = exports.User = exports.sequelize = void 0;
-exports.WorldRelationship = exports.CharacterMageRote = exports.CharacterMageSphere = exports.CharacterWerewolfRite = exports.CharacterWerewolfGift = exports.CharacterHunterEdge = exports.CharacterEntityEquipment = exports.CharacterEntityMeritFlaw = exports.CharacterEntityBackground = exports.CharacterEntitySkill = exports.CharacterEntityAttribute = exports.CharacterMage = exports.CharacterWerewolf = exports.CharacterHunter = exports.CharacterHuman = exports.DefinitionMageRote = exports.DefinitionMageSphere = exports.DefinitionMageTradition = exports.DefinitionHunterPerk = exports.DefinitionHunterEdge = exports.DefinitionHunterCreed = exports.DefinitionWerewolfRite = exports.DefinitionWerewolfGift = exports.DefinitionWerewolfTribe = exports.DefinitionWerewolfAuspice = void 0;
+exports.CharacterStatusTag = exports.WorldDirectorRule = exports.WorldNewsFeed = exports.WorldDistrictState = exports.WorldRelationship = exports.CharacterMageRote = exports.CharacterMageSphere = exports.CharacterWerewolfRite = exports.CharacterWerewolfGift = exports.CharacterHunterEdge = exports.CharacterEntityEquipment = exports.CharacterEntityMeritFlaw = exports.CharacterEntityBackground = exports.CharacterEntitySkill = exports.CharacterEntityAttribute = exports.CharacterMage = exports.CharacterWerewolf = exports.CharacterHunter = exports.CharacterHuman = exports.DefinitionMageRote = exports.DefinitionMageSphere = exports.DefinitionMageTradition = exports.DefinitionHunterPerk = exports.DefinitionHunterEdge = exports.DefinitionHunterCreed = exports.DefinitionWerewolfRite = exports.DefinitionWerewolfGift = exports.DefinitionWerewolfTribe = exports.DefinitionWerewolfAuspice = void 0;
 const db_1 = __importDefault(require("../config/db"));
 exports.sequelize = db_1.default;
 const User_1 = require("./User");
@@ -147,6 +147,14 @@ const CharacterMageRote_1 = __importDefault(require("./CharacterMageRote"));
 exports.CharacterMageRote = CharacterMageRote_1.default;
 const WorldRelationship_1 = __importDefault(require("./WorldRelationship"));
 exports.WorldRelationship = WorldRelationship_1.default;
+const WorldDistrictState_1 = __importDefault(require("./WorldDistrictState"));
+exports.WorldDistrictState = WorldDistrictState_1.default;
+const WorldNewsFeed_1 = __importDefault(require("./WorldNewsFeed"));
+exports.WorldNewsFeed = WorldNewsFeed_1.default;
+const WorldDirectorRule_1 = __importDefault(require("./WorldDirectorRule"));
+exports.WorldDirectorRule = WorldDirectorRule_1.default;
+const CharacterStatusTag_1 = __importDefault(require("./CharacterStatusTag"));
+exports.CharacterStatusTag = CharacterStatusTag_1.default;
 // Initialize models
 (0, User_1.initUser)(db_1.default);
 (0, DefinitionAttribute_1.initDefinitionAttribute)(db_1.default);
@@ -354,3 +362,13 @@ CharacterEntitySkill_1.default.belongsTo(DefinitionSkill_1.DefinitionSkill, { as
 CharacterEntityBackground_1.default.belongsTo(DefinitionBackground_1.DefinitionBackground, { as: 'definitionBackground', foreignKey: 'definitionBackgroundId', constraints: false });
 CharacterEntityMeritFlaw_1.default.belongsTo(DefinitionMeritFlaw_1.DefinitionMeritFlaw, { as: 'definitionMeritFlaw', foreignKey: 'definitionMeritFlawId', constraints: false });
 CharacterEntityEquipment_1.default.belongsTo(DefinitionEquipment_1.DefinitionEquipment, { as: 'definitionEquipment', foreignKey: 'definitionEquipmentId', constraints: false });
+// --- World Director Associations (constraints: false) ---
+DefinitionLocation_1.DefinitionLocation.hasOne(WorldDistrictState_1.default, { as: 'districtState', foreignKey: 'districtId', constraints: false });
+WorldDistrictState_1.default.belongsTo(DefinitionLocation_1.DefinitionLocation, { as: 'district', foreignKey: 'districtId', constraints: false });
+WorldNewsFeed_1.default.belongsTo(DefinitionLocation_1.DefinitionLocation, { as: 'district', foreignKey: 'districtId', constraints: false });
+WorldNewsFeed_1.default.belongsTo(CharacterVampire_1.CharacterVampire, { as: 'relatedCharacter', foreignKey: 'relatedCharacterId', constraints: false });
+WorldNewsFeed_1.default.belongsTo(WorldDirectorRule_1.default, { as: 'rule', foreignKey: 'ruleId', constraints: false });
+CharacterVampire_1.CharacterVampire.hasMany(CharacterStatusTag_1.default, { as: 'statusTags', foreignKey: 'characterId', constraints: false });
+CharacterStatusTag_1.default.belongsTo(CharacterVampire_1.CharacterVampire, { as: 'character', foreignKey: 'characterId', constraints: false });
+CharacterStatusTag_1.default.belongsTo(DefinitionLocation_1.DefinitionLocation, { as: 'district', foreignKey: 'districtId', constraints: false });
+CharacterStatusTag_1.default.belongsTo(WorldNewsFeed_1.default, { as: 'sourceNews', foreignKey: 'sourceNewsId', constraints: false });

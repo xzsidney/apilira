@@ -58,6 +58,18 @@ DefinitionMissionIdle.init({
         type: sequelize_1.DataTypes.INTEGER,
         allowNull: true,
         defaultValue: null,
+    },
+    cooldownMinutes: {
+        type: sequelize_1.DataTypes.INTEGER,
+        allowNull: false,
+        defaultValue: 0,
+        field: 'cooldown_minutes',
+    },
+    directorContext: {
+        type: sequelize_1.DataTypes.STRING(80),
+        allowNull: true,
+        defaultValue: null,
+        field: 'director_context',
     }
 }, {
     sequelize: database_1.default,

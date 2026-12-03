@@ -1,10 +1,11 @@
 import { Request, Response } from 'express';
-import { DefinitionMissionIdle, CharacterActiveMission, CharacterVampire, DefinitionMissionIdleAction, CharacterVampireAttribute, DefinitionAttribute, CharacterVampireSkill, DefinitionSkill, DefinitionEquipment, CharacterKnownLocation, DefinitionLocation } from '../models';
+import { DefinitionMissionIdle, CharacterActiveMission, CharacterVampire, DefinitionMissionIdleAction, CharacterVampireAttribute, DefinitionAttribute, CharacterVampireSkill, DefinitionSkill, DefinitionEquipment, CharacterKnownLocation, DefinitionLocation, WorldDistrictState, CharacterActivityLog } from '../models';
 import { Op } from 'sequelize';
 import { CharacterService } from '../services/CharacterService';
 import { NightCycleService } from '../services/NightCycleService';
 import { pickWeatherForTime } from '../services/weatherService';
 import { evaluateMissionProgression, loadProgressionContext, normalizeTextKey } from '../services/missionRequirementsService';
+import { computeHeatDifficultyPenalty, WorldDirectorService } from '../services/WorldDirectorService';
 
 function inferStepEntity(action: any, missionDef: any): {
   entityType: 'victim' | 'guard' | 'terminal' | 'building' | 'informant';
@@ -69,11 +70,54 @@ export const listAvailableMissions = async (req: Request, res: Response) => {
       attributes: ['id', 'title', 'locationId', 'category', 'baseDifficulty', 'allowedRequirements'],
     });
     const context = await loadProgressionContext(String(characterId), allMissionsForChain);
+    const modifiers = await WorldDirectorService.getCharacterOperationalModifiers(String(characterId), null);
+    const districtStates = await WorldDistrictState.findAll();
+    const heatMap = new Map(districtStates.map((s: any) => [String(s.districtId), { heatLevel: s.heatLevel || 0, scarcity: s.scarcity || 0 }]));
 
+    // Carregar último log de cada missão para calcular cooldown por personagem
+    const recentLogs = await CharacterActivityLog.findAll({
+      where: { characterId: String(characterId), activityType: 'IDLE_MISSION' },
+      order: [['createdAt', 'DESC']],
+      attributes: ['referenceId', 'createdAt'],
+      limit: 200,
+    });
+    const lastMissionRunMap = new Map<string, Date>();
+    for (const log of recentLogs) {
+      if (log.referenceId && !lastMissionRunMap.has(String(log.referenceId))) {
+        lastMissionRunMap.set(String(log.referenceId), new Date(log.createdAt));
+      }
+    }
+
+    const nowMs = Date.now();
     let enriched = missions.map((m: any) => {
       const json = m.toJSON();
       json.locationName = json.locationId ? context.locationNames.get(String(json.locationId)) || null : null;
       json.progression = evaluateMissionProgression(json, context);
+
+      const dState = json.locationId ? heatMap.get(String(json.locationId)) : undefined;
+      const heatLevel = dState?.heatLevel || 0;
+      const districtHeatPenalty = computeHeatDifficultyPenalty(heatLevel);
+      const isCleanup = json.directorContext === 'CLEANUP';
+
+      let cooldownRemainingSeconds = 0;
+      if ((json.cooldownMinutes || 0) > 0) {
+        const lastRun = lastMissionRunMap.get(String(json.id));
+        if (lastRun) {
+          const unlockAt = lastRun.getTime() + Number(json.cooldownMinutes) * 60_000;
+          if (unlockAt > nowMs) {
+            cooldownRemainingSeconds = Math.ceil((unlockAt - nowMs) / 1000);
+          }
+        }
+      }
+
+      json.worldDirector = {
+        districtHeatLevel: heatLevel,
+        districtHeatPenalty,
+        characterTagPenalty: modifiers.tagPenalty,
+        totalDifficultyModifier: isCleanup ? 0 : Math.min(5, districtHeatPenalty + modifiers.tagPenalty),
+        blocksStreetOps: isCleanup ? false : modifiers.blocksStreetOps,
+        cooldownRemainingSeconds,
+      };
       return json;
     });
 
@@ -334,6 +378,40 @@ export const startMission = async (req: Request, res: Response) => {
       }
     }
 
+    // World Director: verificar bloqueio por Tag, cooldown por personagem e penalidade de dificuldade
+    const isCleanupMission = missionDef.directorContext === 'CLEANUP';
+    const modifiers = await WorldDirectorService.getCharacterOperationalModifiers(
+      characterId,
+      missionDef.locationId || null
+    );
+
+    if (!isCleanupMission && modifiers.blocksStreetOps) {
+      const blockingTag = modifiers.activeTags.find((t) => t.blocksStreetOps);
+      return res.status(403).json({
+        error: `Operação bloqueada pela condição "${blockingTag?.label || 'Impedido'}". Aguarde a recuperação ou conclua uma missão de limpeza.`,
+      });
+    }
+
+    if ((missionDef.cooldownMinutes || 0) > 0) {
+      const lastRun = await CharacterActivityLog.findOne({
+        where: {
+          characterId,
+          activityType: 'IDLE_MISSION',
+          referenceId: definitionMissionIdleId,
+        },
+        order: [['createdAt', 'DESC']],
+      });
+      if (lastRun) {
+        const unlockAt = new Date(lastRun.createdAt).getTime() + Number(missionDef.cooldownMinutes) * 60_000;
+        if (unlockAt > Date.now()) {
+          const minsLeft = Math.ceil((unlockAt - Date.now()) / 60_000);
+          return res.status(429).json({
+            error: `Operação em recarga (cooldown). Aguarde mais ${minsLeft} minuto(s) antes de repetir esta missão.`,
+          });
+        }
+      }
+    }
+
     let actions = (missionDef as any).Actions || [];
     actions.sort((a: any, b: any) => a.stepOrder - b.stepOrder);
 
@@ -363,10 +441,16 @@ export const startMission = async (req: Request, res: Response) => {
 
     const weather = pickWeatherForTime(character.nightMinutesSpent || 0);
 
+    const activeDifficultyPenalty = isCleanupMission ? 0 : modifiers.totalDifficultyModifier;
+
     const report: any = {
       title: missionDef.title,
       weather,
       isSuccess: true,
+      isMessyCritical: false,
+      isBestialFailure: false,
+      districtHeatLevel: modifiers.districtHeatLevel,
+      directorDifficultyModifier: activeDifficultyPenalty,
       transitMinutes: transit.transitMinutesInGame,
       missionInGameMinutes,
       departureLocation: transit.fromLocationName,
@@ -378,6 +462,7 @@ export const startMission = async (req: Request, res: Response) => {
 
     let missionFailed = false;
     let failedAtStep = 0;
+    const hungerDiceCount = Math.max(0, Math.min(5, character.hunger || 0));
 
     for (let i = 0; i < actions.length; i++) {
       const action = actions[i];
@@ -386,15 +471,34 @@ export const startMission = async (req: Request, res: Response) => {
       const skillVal = action.skillReq ? getSkillVal(action.skillReq) : 0;
       
       const numDice = attrVal + skillVal;
-      const difficulty = action.difficulty || 6;
+      const difficulty = Math.min(10, (action.difficulty || 6) + activeDifficultyPenalty);
       let successes = 0;
+      let tensCount = 0;
+      let hungerTenRolled = false;
+      let hungerOneRolled = false;
       const diceRolls = [];
+      const effectiveHungerDice = Math.min(hungerDiceCount, numDice);
       
       for (let d = 0; d < numDice; d++) {
         const roll = Math.floor(Math.random() * 10) + 1;
+        const isHungerDie = d < effectiveHungerDice;
         diceRolls.push(roll);
         if (roll >= difficulty) successes++;
-        if (roll === 10) successes++; // V5 simple critical bonus
+        if (roll === 10) {
+          successes++; // V5 simple critical bonus
+          tensCount++;
+          if (isHungerDie) hungerTenRolled = true;
+        }
+        if (roll === 1 && isHungerDie) {
+          hungerOneRolled = true;
+        }
+      }
+
+      if (successes > 0 && tensCount >= 2 && hungerTenRolled) {
+        report.isMessyCritical = true;
+      }
+      if (successes === 0 && hungerOneRolled) {
+        report.isBestialFailure = true;
       }
 
       const inferred = inferStepEntity(action, missionDef);
@@ -479,6 +583,17 @@ export const resolveMission = async (req: Request, res: Response) => {
     const report = activeMission.reportJson ? JSON.parse(activeMission.reportJson) : { isSuccess: true, finalChanges: [] };
     if (!report.finalChanges) report.finalChanges = [];
 
+    // Trava atômica de idempotência: apenas 1 requisição consegue transicionar IN_PROGRESS -> COMPLETED/FAILED
+    const targetStatus = report.isSuccess ? 'COMPLETED' : 'FAILED';
+    const [lockedRows] = await CharacterActiveMission.update(
+      { status: targetStatus },
+      { where: { id: activeMission.id, status: 'IN_PROGRESS' } }
+    );
+    if (lockedRows === 0) {
+      return res.status(409).json({ error: 'Missão já foi resolvida ou está sendo processada.' });
+    }
+    activeMission.status = targetStatus;
+
     // Fluxo especial de Exploração Surpresa do Bairro
     if (report.isExploration === true) {
       const explorationImpact = report.explorationImpact || {};
@@ -509,6 +624,23 @@ export const resolveMission = async (req: Request, res: Response) => {
       }
 
       activeMission.status = report.isSuccess ? 'COMPLETED' : 'FAILED';
+
+      if (!report.isSuccess) {
+        const directorRes = await WorldDirectorService.processEvent({
+          triggerEvent: 'EXPLORATION_FAILED',
+          idempotencyKey: `IDLE_MISSION:${activeMission.id}`,
+          characterId: character.id,
+          characterName: character.name,
+          districtId: missionDef?.locationId || null,
+          districtName: report.targetLocation || null,
+          missionId: missionDef?.id || null,
+          missionTitle: missionDef?.title || null,
+        });
+        if (directorRes.heatDeltaApplied > 0) {
+          report.finalChanges.push(`🚨 A confusão nas ruas elevou o alerta policial em ${report.targetLocation || 'setor'} (+${directorRes.heatDeltaApplied} Heat).`);
+        }
+      }
+
       await CharacterService.logActivity(character.id, 'IDLE_MISSION', missionDef.id, {
         success: Boolean(report.isSuccess),
         title: missionDef.title,
@@ -588,6 +720,34 @@ export const resolveMission = async (req: Request, res: Response) => {
       }
 
       activeMission.status = 'COMPLETED';
+
+      if (report.isMessyCritical && missionDef.category !== 'RECON') {
+        const messyRes = await WorldDirectorService.processEvent({
+          triggerEvent: 'MESSY_CRITICAL',
+          idempotencyKey: `IDLE_MISSION:${activeMission.id}`,
+          characterId: character.id,
+          characterName: character.name,
+          districtId: missionDef.locationId || null,
+          districtName: report.targetLocation || null,
+          missionId: missionDef.id,
+          missionTitle: missionDef.title,
+        });
+        if (messyRes.tagsApplied.length > 0 || messyRes.newsCreated > 0 || messyRes.newsGrouped > 0) {
+          report.finalChanges.push(`🩸 Crítico Despudorado! Sua brutalidade deixou rastros comentados na SchreckNET.`);
+        }
+      } else {
+        await WorldDirectorService.processEvent({
+          triggerEvent: 'MISSION_SUCCESS',
+          idempotencyKey: `IDLE_MISSION:${activeMission.id}`,
+          characterId: character.id,
+          characterName: character.name,
+          districtId: missionDef.locationId || null,
+          districtName: report.targetLocation || null,
+          missionId: missionDef.id,
+          missionTitle: missionDef.title,
+        });
+      }
+
       await CharacterService.logActivity(character.id, 'IDLE_MISSION', missionDef.id, { 
         success: true,
         title: missionDef.title,
@@ -629,6 +789,37 @@ export const resolveMission = async (req: Request, res: Response) => {
       }
 
       activeMission.status = 'FAILED';
+
+      if (missionDef.category !== 'RECON') {
+        const recklessnessNote = await WorldDirectorService.applyWantedRecklessnessPenalty(
+          character.id,
+          missionDef.locationId || null
+        );
+        if (recklessnessNote) {
+          report.finalChanges.push(recklessnessNote);
+          await character.reload();
+        }
+
+        const triggerEvent = report.isBestialFailure ? 'BESTIAL_FAILURE' : 'MISSION_FAILED';
+        const directorRes = await WorldDirectorService.processEvent({
+          triggerEvent,
+          idempotencyKey: `IDLE_MISSION:${activeMission.id}`,
+          characterId: character.id,
+          characterName: character.name,
+          districtId: missionDef.locationId || null,
+          districtName: report.targetLocation || null,
+          missionId: missionDef.id,
+          missionTitle: missionDef.title,
+        });
+
+        if (directorRes.tagsApplied.length > 0) {
+          report.finalChanges.push(`⚠️ Alerta do Diretor de Mundo: Você recebeu a marca [${directorRes.tagsApplied.join(', ')}].`);
+        }
+        if (directorRes.heatDeltaApplied > 0) {
+          report.finalChanges.push(`📺 O incidente aumentou o alerta policial em ${report.targetLocation || 'Nocturna'} (+${directorRes.heatDeltaApplied} Heat).`);
+        }
+      }
+
       await CharacterService.logActivity(character.id, 'IDLE_MISSION', missionDef.id, { 
         success: false,
         title: missionDef.title,

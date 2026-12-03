@@ -5,6 +5,7 @@ const index_1 = require("../models/index");
 const sequelize_1 = require("sequelize");
 const NightCycleService_1 = require("../services/NightCycleService");
 const districtExplorationService_1 = require("../services/districtExplorationService");
+const WorldDirectorService_1 = require("../services/WorldDirectorService");
 const getRadarLocations = async (req, res) => {
     try {
         const { characterId } = req.query;
@@ -45,6 +46,16 @@ const getRadarLocations = async (req, res) => {
                 where: { category: { [sequelize_1.Op.notIn]: ['RECON', 'EXPLORE'] } },
                 include: [{ model: index_1.DefinitionMissionIdleAction, as: 'Actions' }]
             });
+            // Busca o estado dinâmico (heat_level / scarcity) dos distritos
+            const districtStates = await index_1.WorldDistrictState.findAll();
+            const districtStateMap = new Map(districtStates.map((s) => [
+                String(s.districtId),
+                {
+                    heatLevel: s.heatLevel || 0,
+                    scarcity: s.scarcity || 0,
+                    difficultyPenalty: (0, WorldDirectorService_1.computeHeatDifficultyPenalty)(s.heatLevel || 0),
+                },
+            ]));
             // Busca as zonas (level 2) com seus bairros (children)
             const zones = await index_1.DefinitionLocation.findAll({
                 where: { level: 2 },
@@ -85,9 +96,15 @@ const getRadarLocations = async (req, res) => {
                     }
                     // Nível 3: EXPLORADO (DISCOVERED / DOMINATED)
                     const locationMissions = allMissions.filter(m => m.locationId === child.id);
+                    const worldState = districtStateMap.get(String(child.id)) || {
+                        heatLevel: 0,
+                        scarcity: 0,
+                        difficultyPenalty: 0,
+                    };
                     visibleChildren.push({
                         ...child,
                         knownStatus: 'DISCOVERED',
+                        worldState,
                         missions: locationMissions
                     });
                 }
