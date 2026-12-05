@@ -79,6 +79,7 @@ import WorldDistrictState from './WorldDistrictState';
 import WorldNewsFeed from './WorldNewsFeed';
 import WorldDirectorRule from './WorldDirectorRule';
 import CharacterStatusTag from './CharacterStatusTag';
+import DefinitionAction from './DefinitionAction';
 
 // Initialize models
 initUser(sequelize);
@@ -429,6 +430,7 @@ export {
   WorldDistrictState,
   WorldNewsFeed,
   WorldDirectorRule,
-  CharacterStatusTag
+  CharacterStatusTag,
+  DefinitionAction
 };
 

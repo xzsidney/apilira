@@ -41,6 +41,7 @@ const definitionPredatorRoutes_1 = __importDefault(require("./routes/definitionP
 const definitionResonanceRoutes_1 = __importDefault(require("./routes/definitionResonanceRoutes"));
 const definitionDisciplineRoutes_1 = __importDefault(require("./routes/definitionDisciplineRoutes"));
 const definitionBloodPotencyRoutes_1 = __importDefault(require("./routes/definitionBloodPotencyRoutes"));
+const definitionActionRoutes_1 = __importDefault(require("./routes/definitionActionRoutes"));
 const characterVampireRoutes_1 = __importDefault(require("./routes/characterVampireRoutes"));
 const creationPackageRoutes_1 = __importDefault(require("./routes/creationPackageRoutes"));
 const uploadRoutes_1 = __importDefault(require("./routes/uploadRoutes"));
@@ -66,6 +67,7 @@ app.use("/api/definition-predators", definitionPredatorRoutes_1.default);
 app.use("/api/definition-resonances", definitionResonanceRoutes_1.default);
 app.use("/api/definition-disciplines", definitionDisciplineRoutes_1.default);
 app.use("/api/definition-blood-potencies", definitionBloodPotencyRoutes_1.default);
+app.use("/api/definition-actions", definitionActionRoutes_1.default);
 app.use("/api/character-vampires", characterVampireRoutes_1.default);
 app.use("/api/creation-packages", creationPackageRoutes_1.default);
 app.use("/api/upload", uploadRoutes_1.default);

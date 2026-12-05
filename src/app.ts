@@ -43,6 +43,7 @@ import definitionPredatorRoutes from "./routes/definitionPredatorRoutes";
 import definitionResonanceRoutes from "./routes/definitionResonanceRoutes";
 import definitionDisciplineRoutes from "./routes/definitionDisciplineRoutes";
 import definitionBloodPotencyRoutes from "./routes/definitionBloodPotencyRoutes";
+import definitionActionRoutes from "./routes/definitionActionRoutes";
 import characterVampireRoutes from "./routes/characterVampireRoutes";
 import creationPackageRoutes from "./routes/creationPackageRoutes";
 import uploadRoutes from "./routes/uploadRoutes";
@@ -69,6 +70,7 @@ app.use("/api/definition-predators", definitionPredatorRoutes);
 app.use("/api/definition-resonances", definitionResonanceRoutes);
 app.use("/api/definition-disciplines", definitionDisciplineRoutes);
 app.use("/api/definition-blood-potencies", definitionBloodPotencyRoutes);
+app.use("/api/definition-actions", definitionActionRoutes);
 
 app.use("/api/character-vampires", characterVampireRoutes);
 app.use("/api/creation-packages", creationPackageRoutes);
