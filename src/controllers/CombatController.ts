@@ -4,16 +4,22 @@ import {
   CharacterActiveMission,
   CharacterCombatSession,
   CharacterCombatSkill,
+  CharacterHuman,
+  CharacterHunter,
+  CharacterMage,
   CharacterVampire,
   CharacterVampireAttribute,
   CharacterVampireDiscipline,
   CharacterVampireEquipment,
   CharacterVampireSkill,
+  CharacterWerewolf,
   DefinitionAttribute,
   DefinitionClan,
   DefinitionCombatSkill,
   DefinitionDiscipline,
   DefinitionEquipment,
+  DefinitionLocation,
+  DefinitionMissionIdle,
   DefinitionMissionIdleAction,
   DefinitionSkill,
   DefinitionStoryChoice,
@@ -358,23 +364,50 @@ export const startCombatSession = async (req: Request, res: Response) => {
       .slice(0, 3);
 
     let enemies: any[] = Array.isArray(enemiesOverride) ? enemiesOverride : [];
+    let backdropUrl: string | null = null;
+    let fallbackLocationId: string | null = character.currentLocationId || null;
 
-    if (enemies.length === 0 && contextType === 'AFK_MISSION' && contextRefId) {
+    if (contextType === 'AFK_MISSION' && contextRefId) {
       const activeMission = await CharacterActiveMission.findByPk(contextRefId);
       if (activeMission) {
-        const actions = await DefinitionMissionIdleAction.findAll({
-          where: { missionId: activeMission.definitionMissionIdleId },
-          order: [['stepOrder', 'ASC']],
-        });
+        const [mission, actions] = await Promise.all([
+          DefinitionMissionIdle.findByPk(activeMission.definitionMissionIdleId),
+          DefinitionMissionIdleAction.findAll({
+            where: { missionId: activeMission.definitionMissionIdleId },
+            order: [['stepOrder', 'ASC']],
+          }),
+        ]);
+        if (mission?.locationId) {
+          fallbackLocationId = mission.locationId;
+        }
         const combatAction = actions.find((a) => Array.isArray(a.combatEnemiesJson) && a.combatEnemiesJson.length > 0);
         if (combatAction) {
-          enemies = combatAction.combatEnemiesJson;
+          if (enemies.length === 0) {
+            enemies = combatAction.combatEnemiesJson;
+          }
+          if (combatAction.arenaBackdropUrl) {
+            backdropUrl = combatAction.arenaBackdropUrl;
+          }
         }
       }
-    } else if (enemies.length === 0 && contextType === 'CHRONICLE_NODE' && contextRefId) {
+    } else if (contextType === 'CHRONICLE_NODE' && contextRefId) {
       const choice = await DefinitionStoryChoice.findByPk(contextRefId);
-      if (choice && Array.isArray(choice.combatEnemiesJson)) {
-        enemies = choice.combatEnemiesJson;
+      if (choice) {
+        if (enemies.length === 0 && Array.isArray(choice.combatEnemiesJson)) {
+          enemies = choice.combatEnemiesJson;
+        }
+        if (choice.arenaBackdropUrl) {
+          backdropUrl = choice.arenaBackdropUrl;
+        }
+      }
+    }
+
+    if (!backdropUrl && fallbackLocationId) {
+      const loc = await DefinitionLocation.findByPk(fallbackLocationId, {
+        attributes: ['id', 'arenaBackdropUrl'],
+      });
+      if (loc?.arenaBackdropUrl) {
+        backdropUrl = loc.arenaBackdropUrl;
       }
     }
 
@@ -405,6 +438,32 @@ export const startCombatSession = async (req: Request, res: Response) => {
       ];
     }
 
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const missingSpriteIds = enemies
+      .filter((e) => !e?.spriteUrl && !e?.combatSpriteUrl && e?.id && uuidRegex.test(String(e.id)))
+      .map((e) => String(e.id));
+
+    const dbSpriteMap = new Map<string, string>();
+    if (missingSpriteIds.length > 0) {
+      const [vRows, hRows, huRows, wRows, mRows] = await Promise.all([
+        CharacterVampire.findAll({ where: { id: { [Op.in]: missingSpriteIds } }, attributes: ['id', 'combatSpriteUrl'] }),
+        CharacterHuman.findAll({ where: { id: { [Op.in]: missingSpriteIds } }, attributes: ['id', 'combatSpriteUrl'] }),
+        CharacterHunter.findAll({ where: { id: { [Op.in]: missingSpriteIds } }, attributes: ['id', 'combatSpriteUrl'] }),
+        CharacterWerewolf.findAll({ where: { id: { [Op.in]: missingSpriteIds } }, attributes: ['id', 'combatSpriteUrl'] }),
+        CharacterMage.findAll({ where: { id: { [Op.in]: missingSpriteIds } }, attributes: ['id', 'combatSpriteUrl'] }),
+      ]);
+      for (const row of [...vRows, ...hRows, ...huRows, ...wRows, ...mRows]) {
+        if ((row as any).combatSpriteUrl) {
+          dbSpriteMap.set(String((row as any).id), (row as any).combatSpriteUrl);
+        }
+      }
+    }
+
+    const enrichedEnemies = enemies.map((e) => ({
+      ...e,
+      spriteUrl: e?.spriteUrl || e?.combatSpriteUrl || (e?.id ? dbSpriteMap.get(String(e.id)) : null) || null,
+    }));
+
     const { attributes, skills, disciplines } = extractSheetMaps(character);
     const { weapons: equippedWeapons, armorLevel } = extractEquippedGear(character);
     const clanName = (character as any).DefinitionClan?.name || 'Brujah';
@@ -423,7 +482,7 @@ export const startCombatSession = async (req: Request, res: Response) => {
       characterVampireId: characterId,
       contextType,
       contextRefId,
-      enemiesJson: enemies,
+      enemiesJson: enrichedEnemies,
       status: 'ACTIVE',
     });
 
@@ -434,12 +493,15 @@ export const startCombatSession = async (req: Request, res: Response) => {
       combatSessionId: session.id,
       contextType,
       contextRefId,
+      backdropUrl: backdropUrl || null,
       player: {
         id: character.id,
         name: character.name,
         clan: clanName,
         generation: character.generation,
         avatarUrl: character.avatarUrl,
+        spriteUrl: character.combatSpriteUrl || null,
+        combatSpriteUrl: character.combatSpriteUrl || null,
         hunger: character.hunger,
         healthMax: maxHp,
         healthDamageSuperficial: startSup,
@@ -453,7 +515,7 @@ export const startCombatSession = async (req: Request, res: Response) => {
         armorLevel,
       },
       equippedSkills,
-      enemies,
+      enemies: enrichedEnemies,
     });
   } catch (error) {
     console.error('Error starting combat session:', error);

@@ -57,6 +57,7 @@ export interface UnifiedPopulationDTO {
   concept: string | null;
   faction: string | null;
   avatarUrl: string | null;
+  combatSpriteUrl: string | null;
   status: string;
   threatTier: number;
   activeSchedule: 'DAY' | 'NIGHT' | 'BOTH';
@@ -120,6 +121,7 @@ function toUnifiedDTO(species: WorldSpeciesType, row: any): UnifiedPopulationDTO
     concept: row.concept ?? null,
     faction,
     avatarUrl: row.avatarUrl ?? null,
+    combatSpriteUrl: row.combatSpriteUrl ?? null,
     status: row.status ?? 'ALIVE',
     threatTier: row.threatTier ?? 1,
     activeSchedule: row.activeSchedule ?? 'BOTH',

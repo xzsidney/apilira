@@ -46,6 +46,7 @@ export class CharacterVampire extends Model {
   declare dateOfDeath: Date | null;
   declare appearance: string | null;
   declare avatarUrl: string | null;
+  declare combatSpriteUrl: string | null;
   declare distinguishingFeatures: string | null;
   declare history: string | null;
 
@@ -148,6 +149,7 @@ export function initCharacterVampire(sequelize: Sequelize) {
       dateOfDeath: { type: DataTypes.DATEONLY, allowNull: true },
       appearance: { type: DataTypes.TEXT, allowNull: true },
       avatarUrl: { type: DataTypes.TEXT('long'), allowNull: true },
+      combatSpriteUrl: { type: DataTypes.STRING(500), allowNull: true, field: 'combat_sprite_url' },
       distinguishingFeatures: { type: DataTypes.TEXT, allowNull: true },
       history: { type: DataTypes.TEXT, allowNull: true },
 

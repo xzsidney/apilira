@@ -8,6 +8,7 @@ export class DefinitionLocation extends Model {
   declare parentId: string | null;
   declare attributes: any; // JSON
   declare gameStyle: string;
+  declare arenaBackdropUrl: string | null;
   declare readonly createdAt: Date;
   declare readonly updatedAt: Date;
 }
@@ -44,6 +45,11 @@ export function initDefinitionLocation(sequelize: Sequelize) {
         type: DataTypes.STRING,
         allowNull: false,
         defaultValue: 'vampire',
+      },
+      arenaBackdropUrl: {
+        type: DataTypes.STRING(500),
+        allowNull: true,
+        field: 'arena_backdrop_url',
       },
     },
     {

@@ -137,7 +137,7 @@ exports.deleteMission = deleteMission;
 const createAction = async (req, res) => {
     try {
         const { missionId } = req.params;
-        const { stepOrder, name, description, difficulty, attributeReq, skillReq, successText, failureText } = req.body;
+        const { stepOrder, name, description, difficulty, attributeReq, skillReq, successText, failureText, arenaBackdropUrl, arena_backdrop_url, } = req.body;
         const userId = req.userId;
         const isLeadMaster = userId === "37339df8-b042-458d-8d9c-d15cf18adbd8" || req.userRole === "ADMIN";
         if (!name || !description || !successText || !failureText) {
@@ -164,7 +164,8 @@ const createAction = async (req, res) => {
             attributeReq: attributeReq || null,
             skillReq: skillReq || null,
             successText,
-            failureText
+            failureText,
+            arenaBackdropUrl: (arenaBackdropUrl ?? arena_backdrop_url) || null
         });
         return res.status(201).json(action);
     }
@@ -177,7 +178,7 @@ exports.createAction = createAction;
 const updateAction = async (req, res) => {
     try {
         const { actionId } = req.params;
-        const { stepOrder, name, description, difficulty, attributeReq, skillReq, successText, failureText } = req.body;
+        const { stepOrder, name, description, difficulty, attributeReq, skillReq, successText, failureText, arenaBackdropUrl, arena_backdrop_url, } = req.body;
         const userId = req.userId;
         const isLeadMaster = userId === "37339df8-b042-458d-8d9c-d15cf18adbd8" || req.userRole === "ADMIN";
         const action = await models_1.DefinitionMissionIdleAction.findByPk(actionId);
@@ -198,6 +199,10 @@ const updateAction = async (req, res) => {
         action.skillReq = skillReq !== undefined ? (skillReq || null) : action.skillReq;
         action.successText = successText ?? action.successText;
         action.failureText = failureText ?? action.failureText;
+        const incomingBackdrop = arenaBackdropUrl !== undefined ? arenaBackdropUrl : arena_backdrop_url;
+        if (incomingBackdrop !== undefined) {
+            action.arenaBackdropUrl = incomingBackdrop || null;
+        }
         await action.save();
         return res.status(200).json(action);
     }

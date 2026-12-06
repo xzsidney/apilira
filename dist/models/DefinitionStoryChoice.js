@@ -75,6 +75,11 @@ DefinitionStoryChoice.init({
         allowNull: true,
         field: 'combat_enemies_json',
     },
+    arenaBackdropUrl: {
+        type: sequelize_1.DataTypes.STRING(500),
+        allowNull: true,
+        field: 'arena_backdrop_url',
+    },
 }, {
     sequelize: database_1.default,
     modelName: 'DefinitionStoryChoice',

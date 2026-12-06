@@ -599,6 +599,14 @@ const resolveMission = async (req, res) => {
                 explorationImpact,
                 report
             });
+            const havenExp = await models_1.CharacterHaven.findOne({ where: { characterId: character.id } });
+            const targetHavenLocExp = havenExp?.locationId || character.homeLocationId || null;
+            if (targetHavenLocExp) {
+                character.currentLocationId = targetHavenLocExp;
+            }
+            character.isRestingInHaven = true;
+            await character.save();
+            report.finalChanges.push('🏠 Você retornou automaticamente ao seu Refúgio ao concluir a operação.');
             activeMission.reportJson = JSON.stringify(report);
             await activeMission.save();
             return res.status(200).json({
@@ -831,6 +839,14 @@ const resolveMission = async (req, res) => {
                 report
             });
         }
+        const haven = await models_1.CharacterHaven.findOne({ where: { characterId: character.id } });
+        const targetHavenLoc = haven?.locationId || character.homeLocationId || null;
+        if (targetHavenLoc) {
+            character.currentLocationId = targetHavenLoc;
+        }
+        character.isRestingInHaven = true;
+        await character.save();
+        report.finalChanges.push('🏠 Você retornou automaticamente ao seu Refúgio ao concluir a operação.');
         activeMission.reportJson = JSON.stringify(report);
         await activeMission.save();
         return res.status(200).json({

@@ -73,6 +73,7 @@ function initCharacterVampire(sequelize) {
         dateOfDeath: { type: sequelize_1.DataTypes.DATEONLY, allowNull: true },
         appearance: { type: sequelize_1.DataTypes.TEXT, allowNull: true },
         avatarUrl: { type: sequelize_1.DataTypes.TEXT('long'), allowNull: true },
+        combatSpriteUrl: { type: sequelize_1.DataTypes.STRING(500), allowNull: true, field: 'combat_sprite_url' },
         distinguishingFeatures: { type: sequelize_1.DataTypes.TEXT, allowNull: true },
         history: { type: sequelize_1.DataTypes.TEXT, allowNull: true },
         experienceTotal: { type: sequelize_1.DataTypes.INTEGER, allowNull: false, defaultValue: 0 },

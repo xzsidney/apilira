@@ -297,23 +297,49 @@ const startCombatSession = async (req, res) => {
             .filter(Boolean)
             .slice(0, 3);
         let enemies = Array.isArray(enemiesOverride) ? enemiesOverride : [];
-        if (enemies.length === 0 && contextType === 'AFK_MISSION' && contextRefId) {
+        let backdropUrl = null;
+        let fallbackLocationId = character.currentLocationId || null;
+        if (contextType === 'AFK_MISSION' && contextRefId) {
             const activeMission = await models_1.CharacterActiveMission.findByPk(contextRefId);
             if (activeMission) {
-                const actions = await models_1.DefinitionMissionIdleAction.findAll({
-                    where: { missionId: activeMission.definitionMissionIdleId },
-                    order: [['stepOrder', 'ASC']],
-                });
+                const [mission, actions] = await Promise.all([
+                    models_1.DefinitionMissionIdle.findByPk(activeMission.definitionMissionIdleId),
+                    models_1.DefinitionMissionIdleAction.findAll({
+                        where: { missionId: activeMission.definitionMissionIdleId },
+                        order: [['stepOrder', 'ASC']],
+                    }),
+                ]);
+                if (mission?.locationId) {
+                    fallbackLocationId = mission.locationId;
+                }
                 const combatAction = actions.find((a) => Array.isArray(a.combatEnemiesJson) && a.combatEnemiesJson.length > 0);
                 if (combatAction) {
-                    enemies = combatAction.combatEnemiesJson;
+                    if (enemies.length === 0) {
+                        enemies = combatAction.combatEnemiesJson;
+                    }
+                    if (combatAction.arenaBackdropUrl) {
+                        backdropUrl = combatAction.arenaBackdropUrl;
+                    }
                 }
             }
         }
-        else if (enemies.length === 0 && contextType === 'CHRONICLE_NODE' && contextRefId) {
+        else if (contextType === 'CHRONICLE_NODE' && contextRefId) {
             const choice = await models_1.DefinitionStoryChoice.findByPk(contextRefId);
-            if (choice && Array.isArray(choice.combatEnemiesJson)) {
-                enemies = choice.combatEnemiesJson;
+            if (choice) {
+                if (enemies.length === 0 && Array.isArray(choice.combatEnemiesJson)) {
+                    enemies = choice.combatEnemiesJson;
+                }
+                if (choice.arenaBackdropUrl) {
+                    backdropUrl = choice.arenaBackdropUrl;
+                }
+            }
+        }
+        if (!backdropUrl && fallbackLocationId) {
+            const loc = await models_1.DefinitionLocation.findByPk(fallbackLocationId, {
+                attributes: ['id', 'arenaBackdropUrl'],
+            });
+            if (loc?.arenaBackdropUrl) {
+                backdropUrl = loc.arenaBackdropUrl;
             }
         }
         if (enemies.length === 0) {
@@ -342,6 +368,29 @@ const startCombatSession = async (req, res) => {
                 },
             ];
         }
+        const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        const missingSpriteIds = enemies
+            .filter((e) => !e?.spriteUrl && !e?.combatSpriteUrl && e?.id && uuidRegex.test(String(e.id)))
+            .map((e) => String(e.id));
+        const dbSpriteMap = new Map();
+        if (missingSpriteIds.length > 0) {
+            const [vRows, hRows, huRows, wRows, mRows] = await Promise.all([
+                models_1.CharacterVampire.findAll({ where: { id: { [sequelize_1.Op.in]: missingSpriteIds } }, attributes: ['id', 'combatSpriteUrl'] }),
+                models_1.CharacterHuman.findAll({ where: { id: { [sequelize_1.Op.in]: missingSpriteIds } }, attributes: ['id', 'combatSpriteUrl'] }),
+                models_1.CharacterHunter.findAll({ where: { id: { [sequelize_1.Op.in]: missingSpriteIds } }, attributes: ['id', 'combatSpriteUrl'] }),
+                models_1.CharacterWerewolf.findAll({ where: { id: { [sequelize_1.Op.in]: missingSpriteIds } }, attributes: ['id', 'combatSpriteUrl'] }),
+                models_1.CharacterMage.findAll({ where: { id: { [sequelize_1.Op.in]: missingSpriteIds } }, attributes: ['id', 'combatSpriteUrl'] }),
+            ]);
+            for (const row of [...vRows, ...hRows, ...huRows, ...wRows, ...mRows]) {
+                if (row.combatSpriteUrl) {
+                    dbSpriteMap.set(String(row.id), row.combatSpriteUrl);
+                }
+            }
+        }
+        const enrichedEnemies = enemies.map((e) => ({
+            ...e,
+            spriteUrl: e?.spriteUrl || e?.combatSpriteUrl || (e?.id ? dbSpriteMap.get(String(e.id)) : null) || null,
+        }));
         const { attributes, skills, disciplines } = extractSheetMaps(character);
         const { weapons: equippedWeapons, armorLevel } = extractEquippedGear(character);
         const clanName = character.DefinitionClan?.name || 'Brujah';
@@ -357,7 +406,7 @@ const startCombatSession = async (req, res) => {
             characterVampireId: characterId,
             contextType,
             contextRefId,
-            enemiesJson: enemies,
+            enemiesJson: enrichedEnemies,
             status: 'ACTIVE',
         });
         const startSup = isTraining ? 0 : Number(character.healthDamageSuperficial || 0);
@@ -366,12 +415,15 @@ const startCombatSession = async (req, res) => {
             combatSessionId: session.id,
             contextType,
             contextRefId,
+            backdropUrl: backdropUrl || null,
             player: {
                 id: character.id,
                 name: character.name,
                 clan: clanName,
                 generation: character.generation,
                 avatarUrl: character.avatarUrl,
+                spriteUrl: character.combatSpriteUrl || null,
+                combatSpriteUrl: character.combatSpriteUrl || null,
                 hunger: character.hunger,
                 healthMax: maxHp,
                 healthDamageSuperficial: startSup,
@@ -385,7 +437,7 @@ const startCombatSession = async (req, res) => {
                 armorLevel,
             },
             equippedSkills,
-            enemies,
+            enemies: enrichedEnemies,
         });
     }
     catch (error) {

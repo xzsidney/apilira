@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.deleteTheme = exports.updateTheme = exports.createTheme = exports.listThemes = exports.grantPlayerLocation = exports.getPlayersOverview = exports.getCompendiumEquipments = exports.getCompendiumLocations = exports.getCompendiumNpcs = exports.getGmOverview = exports.deleteChoice = exports.updateChoice = exports.createChoice = exports.deleteNode = exports.updateNode = exports.createNode = exports.deleteAdventure = exports.updateAdventure = exports.createAdventure = exports.getAdventureDetail = exports.listAdventures = void 0;
+exports.deleteTheme = exports.updateTheme = exports.createTheme = exports.listThemes = exports.grantPlayerLocation = exports.getPlayersOverview = exports.getCompendiumEquipments = exports.updateCompendiumLocation = exports.getCompendiumLocations = exports.getCompendiumNpcs = exports.getGmOverview = exports.deleteChoice = exports.updateChoice = exports.createChoice = exports.deleteNode = exports.updateNode = exports.createNode = exports.deleteAdventure = exports.updateAdventure = exports.createAdventure = exports.getAdventureDetail = exports.listAdventures = void 0;
 const sequelize_1 = require("sequelize");
 const models_1 = require("../models");
 // ==================== AVENTURAS ====================
@@ -253,7 +253,7 @@ exports.deleteNode = deleteNode;
 // ==================== ESCOLHAS / RAMIFICAÇÕES ====================
 const createChoice = async (req, res) => {
     try {
-        const { nodeId, choiceText, attributeReq, skillReq, difficulty, successNodeId, failureNodeId, customStyle, themeId, requiredMoney, requiredEquipmentId, directorOutcomeTag } = req.body;
+        const { nodeId, choiceText, attributeReq, skillReq, difficulty, successNodeId, failureNodeId, customStyle, themeId, requiredMoney, requiredEquipmentId, directorOutcomeTag, arenaBackdropUrl, arena_backdrop_url, } = req.body;
         const userId = req.userId;
         const isLeadMaster = userId === "37339df8-b042-458d-8d9c-d15cf18adbd8" || req.userRole === "ADMIN";
         if (!nodeId || !choiceText) {
@@ -281,7 +281,8 @@ const createChoice = async (req, res) => {
             themeId: themeId || null,
             requiredMoney: requiredMoney !== undefined && requiredMoney !== '' && requiredMoney !== null ? parseInt(requiredMoney, 10) : null,
             requiredEquipmentId: requiredEquipmentId || null,
-            directorOutcomeTag: directorOutcomeTag || null
+            directorOutcomeTag: directorOutcomeTag || null,
+            arenaBackdropUrl: (arenaBackdropUrl ?? arena_backdrop_url) || null
         });
         return res.status(201).json(choice);
     }
@@ -294,7 +295,7 @@ exports.createChoice = createChoice;
 const updateChoice = async (req, res) => {
     try {
         const { id } = req.params;
-        const { choiceText, attributeReq, skillReq, difficulty, successNodeId, failureNodeId, customStyle, themeId, requiredMoney, requiredEquipmentId, directorOutcomeTag } = req.body;
+        const { choiceText, attributeReq, skillReq, difficulty, successNodeId, failureNodeId, customStyle, themeId, requiredMoney, requiredEquipmentId, directorOutcomeTag, arenaBackdropUrl, arena_backdrop_url, } = req.body;
         const userId = req.userId;
         const isLeadMaster = userId === "37339df8-b042-458d-8d9c-d15cf18adbd8" || req.userRole === "ADMIN";
         const choice = await models_1.DefinitionStoryChoice.findByPk(id);
@@ -322,6 +323,10 @@ const updateChoice = async (req, res) => {
         choice.requiredMoney = requiredMoney !== undefined ? (requiredMoney !== '' && requiredMoney !== null ? parseInt(requiredMoney, 10) : null) : choice.requiredMoney;
         choice.requiredEquipmentId = requiredEquipmentId !== undefined ? (requiredEquipmentId || null) : choice.requiredEquipmentId;
         choice.directorOutcomeTag = directorOutcomeTag !== undefined ? (directorOutcomeTag || null) : choice.directorOutcomeTag;
+        const incomingChoiceBackdrop = arenaBackdropUrl !== undefined ? arenaBackdropUrl : arena_backdrop_url;
+        if (incomingChoiceBackdrop !== undefined) {
+            choice.arenaBackdropUrl = incomingChoiceBackdrop || null;
+        }
         await choice.save();
         return res.status(200).json(choice);
     }
@@ -499,6 +504,30 @@ const getCompendiumLocations = async (req, res) => {
     }
 };
 exports.getCompendiumLocations = getCompendiumLocations;
+const updateCompendiumLocation = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { arenaBackdropUrl, arena_backdrop_url, description } = req.body;
+        const location = await models_1.DefinitionLocation.findByPk(id);
+        if (!location) {
+            return res.status(404).json({ error: "Local/Bairro não encontrado" });
+        }
+        const incomingBackdrop = arenaBackdropUrl !== undefined ? arenaBackdropUrl : arena_backdrop_url;
+        if (incomingBackdrop !== undefined) {
+            location.arenaBackdropUrl = incomingBackdrop || null;
+        }
+        if (description !== undefined) {
+            location.description = description;
+        }
+        await location.save();
+        return res.status(200).json(location);
+    }
+    catch (error) {
+        console.error("Erro ao atualizar local do compêndio:", error);
+        return res.status(500).json({ error: "Erro interno no servidor" });
+    }
+};
+exports.updateCompendiumLocation = updateCompendiumLocation;
 const getCompendiumEquipments = async (req, res) => {
     try {
         const equipments = await models_1.DefinitionEquipment.findAll({

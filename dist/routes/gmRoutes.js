@@ -50,6 +50,7 @@ router.post("/players/:characterId/locations", GmStoryController_1.grantPlayerLo
 // Compêndio Canônico
 router.get("/compendium/npcs", GmStoryController_1.getCompendiumNpcs);
 router.get("/compendium/locations", GmStoryController_1.getCompendiumLocations);
+router.put("/compendium/locations/:id", GmStoryController_1.updateCompendiumLocation);
 router.get("/compendium/equipments", GmStoryController_1.getCompendiumEquipments);
 router.get("/story/adventures", GmStoryController_1.listAdventures);
 router.get("/story/adventures/:id", GmStoryController_1.getAdventureDetail);

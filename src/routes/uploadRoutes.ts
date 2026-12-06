@@ -8,22 +8,28 @@ const router = Router();
 
 // Usa a pasta persistente se existir na env, senão usa a pasta local
 const uploadDir = process.env.PERSISTENT_UPLOAD_DIR || path.join(__dirname, '../../public/uploads');
-const charactersDir = path.join(uploadDir, 'characters');
+const defaultSubfolders = ['characters', 'stories', 'arenas', 'sprites'];
 
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }
-if (!fs.existsSync(charactersDir)) {
-  fs.mkdirSync(charactersDir, { recursive: true });
+for (const sub of defaultSubfolders) {
+  const dir = path.join(uploadDir, sub);
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
 }
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
-    // Verifica se foi enviado um folder específico no body, senao usa characters
-    const targetFolder = req.body.folder || 'characters';
+    // Verifica se foi enviado um folder específico no body ou query, senao usa characters
+    const rawFolder =
+      (typeof req.body?.folder === 'string' && req.body.folder) ||
+      (typeof req.query?.folder === 'string' && req.query.folder) ||
+      'characters';
     
     // Proteção contra path traversal (ex: folder='../etc')
-    const safeFolder = targetFolder.replace(/[^a-zA-Z0-9-_]/g, '');
+    const safeFolder = rawFolder.replace(/[^a-zA-Z0-9-_]/g, '') || 'characters';
     
     const finalDir = path.join(uploadDir, safeFolder);
     

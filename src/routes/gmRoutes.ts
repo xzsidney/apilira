@@ -66,6 +66,7 @@ import {
   grantPlayerLocation,
   getCompendiumNpcs,
   getCompendiumLocations,
+  updateCompendiumLocation,
   getCompendiumEquipments
 } from "../controllers/GmStoryController";
 
@@ -77,6 +78,7 @@ router.post("/players/:characterId/locations", grantPlayerLocation);
 // Compêndio Canônico
 router.get("/compendium/npcs", getCompendiumNpcs);
 router.get("/compendium/locations", getCompendiumLocations);
+router.put("/compendium/locations/:id", updateCompendiumLocation);
 router.get("/compendium/equipments", getCompendiumEquipments);
 
 router.get("/story/adventures", listAdventures);

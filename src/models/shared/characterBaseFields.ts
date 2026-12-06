@@ -13,6 +13,7 @@ export interface BaseCharacterPopulationAttributes {
   chronicle?: string | null;
   appearance?: string | null;
   avatarUrl?: string | null;
+  combatSpriteUrl?: string | null;
   history?: string | null;
   healthMax: number;
   healthDamageSuperficial: number;
@@ -75,6 +76,11 @@ export const baseCharacterPopulationColumns = {
   avatarUrl: {
     type: DataTypes.TEXT('long'),
     allowNull: true,
+  },
+  combatSpriteUrl: {
+    type: DataTypes.STRING(500),
+    allowNull: true,
+    field: 'combat_sprite_url',
   },
   history: {
     type: DataTypes.TEXT,

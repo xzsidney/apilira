@@ -11,19 +11,24 @@ const uuid_1 = require("uuid");
 const router = (0, express_1.Router)();
 // Usa a pasta persistente se existir na env, senão usa a pasta local
 const uploadDir = process.env.PERSISTENT_UPLOAD_DIR || path_1.default.join(__dirname, '../../public/uploads');
-const charactersDir = path_1.default.join(uploadDir, 'characters');
+const defaultSubfolders = ['characters', 'stories', 'arenas', 'sprites'];
 if (!fs_1.default.existsSync(uploadDir)) {
     fs_1.default.mkdirSync(uploadDir, { recursive: true });
 }
-if (!fs_1.default.existsSync(charactersDir)) {
-    fs_1.default.mkdirSync(charactersDir, { recursive: true });
+for (const sub of defaultSubfolders) {
+    const dir = path_1.default.join(uploadDir, sub);
+    if (!fs_1.default.existsSync(dir)) {
+        fs_1.default.mkdirSync(dir, { recursive: true });
+    }
 }
 const storage = multer_1.default.diskStorage({
     destination: (req, file, cb) => {
-        // Verifica se foi enviado um folder específico no body, senao usa characters
-        const targetFolder = req.body.folder || 'characters';
+        // Verifica se foi enviado um folder específico no body ou query, senao usa characters
+        const rawFolder = (typeof req.body?.folder === 'string' && req.body.folder) ||
+            (typeof req.query?.folder === 'string' && req.query.folder) ||
+            'characters';
         // Proteção contra path traversal (ex: folder='../etc')
-        const safeFolder = targetFolder.replace(/[^a-zA-Z0-9-_]/g, '');
+        const safeFolder = rawFolder.replace(/[^a-zA-Z0-9-_]/g, '') || 'characters';
         const finalDir = path_1.default.join(uploadDir, safeFolder);
         // Cria a subpasta caso não exista
         if (!fs_1.default.existsSync(finalDir)) {

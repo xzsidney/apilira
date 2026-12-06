@@ -38,6 +38,11 @@ function initDefinitionLocation(sequelize) {
             allowNull: false,
             defaultValue: 'vampire',
         },
+        arenaBackdropUrl: {
+            type: sequelize_1.DataTypes.STRING(500),
+            allowNull: true,
+            field: 'arena_backdrop_url',
+        },
     }, {
         sequelize,
         tableName: 'DefinitionLocation',

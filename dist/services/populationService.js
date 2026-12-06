@@ -56,6 +56,7 @@ function toUnifiedDTO(species, row) {
         concept: row.concept ?? null,
         faction,
         avatarUrl: row.avatarUrl ?? null,
+        combatSpriteUrl: row.combatSpriteUrl ?? null,
         status: row.status ?? 'ALIVE',
         threatTier: row.threatTier ?? 1,
         activeSchedule: row.activeSchedule ?? 'BOTH',

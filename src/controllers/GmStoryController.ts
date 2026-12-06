@@ -332,7 +332,9 @@ export const createChoice = async (req: AuthenticatedRequest, res: Response) => 
       themeId,
       requiredMoney,
       requiredEquipmentId,
-      directorOutcomeTag
+      directorOutcomeTag,
+      arenaBackdropUrl,
+      arena_backdrop_url,
     } = req.body;
     const userId = req.userId;
     const isLeadMaster = userId === "37339df8-b042-458d-8d9c-d15cf18adbd8" || req.userRole === "ADMIN";
@@ -366,7 +368,8 @@ export const createChoice = async (req: AuthenticatedRequest, res: Response) => 
       themeId: themeId || null,
       requiredMoney: requiredMoney !== undefined && requiredMoney !== '' && requiredMoney !== null ? parseInt(requiredMoney, 10) : null,
       requiredEquipmentId: requiredEquipmentId || null,
-      directorOutcomeTag: directorOutcomeTag || null
+      directorOutcomeTag: directorOutcomeTag || null,
+      arenaBackdropUrl: (arenaBackdropUrl ?? arena_backdrop_url) || null
     });
 
     return res.status(201).json(choice);
@@ -390,7 +393,9 @@ export const updateChoice = async (req: AuthenticatedRequest, res: Response) => 
       themeId,
       requiredMoney,
       requiredEquipmentId,
-      directorOutcomeTag
+      directorOutcomeTag,
+      arenaBackdropUrl,
+      arena_backdrop_url,
     } = req.body;
     const userId = req.userId;
     const isLeadMaster = userId === "37339df8-b042-458d-8d9c-d15cf18adbd8" || req.userRole === "ADMIN";
@@ -424,6 +429,10 @@ export const updateChoice = async (req: AuthenticatedRequest, res: Response) => 
     choice.requiredMoney = requiredMoney !== undefined ? (requiredMoney !== '' && requiredMoney !== null ? parseInt(requiredMoney, 10) : null) : choice.requiredMoney;
     choice.requiredEquipmentId = requiredEquipmentId !== undefined ? (requiredEquipmentId || null) : choice.requiredEquipmentId;
     choice.directorOutcomeTag = directorOutcomeTag !== undefined ? (directorOutcomeTag || null) : choice.directorOutcomeTag;
+    const incomingChoiceBackdrop = arenaBackdropUrl !== undefined ? arenaBackdropUrl : arena_backdrop_url;
+    if (incomingChoiceBackdrop !== undefined) {
+      choice.arenaBackdropUrl = incomingChoiceBackdrop || null;
+    }
 
     await choice.save();
     return res.status(200).json(choice);
@@ -569,6 +578,32 @@ export const getCompendiumLocations = async (req: AuthenticatedRequest, res: Res
     return res.status(200).json(locations);
   } catch (error) {
     console.error("Erro ao buscar locais do compêndio:", error);
+    return res.status(500).json({ error: "Erro interno no servidor" });
+  }
+};
+
+export const updateCompendiumLocation = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { arenaBackdropUrl, arena_backdrop_url, description } = req.body;
+
+    const location = await DefinitionLocation.findByPk(id);
+    if (!location) {
+      return res.status(404).json({ error: "Local/Bairro não encontrado" });
+    }
+
+    const incomingBackdrop = arenaBackdropUrl !== undefined ? arenaBackdropUrl : arena_backdrop_url;
+    if (incomingBackdrop !== undefined) {
+      location.arenaBackdropUrl = incomingBackdrop || null;
+    }
+    if (description !== undefined) {
+      location.description = description;
+    }
+
+    await location.save();
+    return res.status(200).json(location);
+  } catch (error) {
+    console.error("Erro ao atualizar local do compêndio:", error);
     return res.status(500).json({ error: "Erro interno no servidor" });
   }
 };

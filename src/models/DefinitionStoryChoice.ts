@@ -17,9 +17,10 @@ export interface DefinitionStoryChoiceAttributes {
   directorOutcomeTag?: string | null;
   triggerCombatOn?: 'NONE' | 'ALWAYS' | 'ON_FAILURE';
   combatEnemiesJson?: any | null;
+  arenaBackdropUrl?: string | null;
 }
 
-export interface DefinitionStoryChoiceCreationAttributes extends Optional<DefinitionStoryChoiceAttributes, 'id' | 'attributeReq' | 'skillReq' | 'difficulty' | 'successNodeId' | 'failureNodeId' | 'customStyle' | 'themeId' | 'requiredMoney' | 'requiredEquipmentId' | 'directorOutcomeTag' | 'triggerCombatOn' | 'combatEnemiesJson'> {}
+export interface DefinitionStoryChoiceCreationAttributes extends Optional<DefinitionStoryChoiceAttributes, 'id' | 'attributeReq' | 'skillReq' | 'difficulty' | 'successNodeId' | 'failureNodeId' | 'customStyle' | 'themeId' | 'requiredMoney' | 'requiredEquipmentId' | 'directorOutcomeTag' | 'triggerCombatOn' | 'combatEnemiesJson' | 'arenaBackdropUrl'> {}
 
 class DefinitionStoryChoice extends Model<DefinitionStoryChoiceAttributes, DefinitionStoryChoiceCreationAttributes> implements DefinitionStoryChoiceAttributes {
   declare id: string;
@@ -37,6 +38,7 @@ class DefinitionStoryChoice extends Model<DefinitionStoryChoiceAttributes, Defin
   declare directorOutcomeTag?: string | null;
   declare triggerCombatOn: 'NONE' | 'ALWAYS' | 'ON_FAILURE';
   declare combatEnemiesJson: any | null;
+  declare arenaBackdropUrl?: string | null;
 }
 
 DefinitionStoryChoice.init(
@@ -107,6 +109,11 @@ DefinitionStoryChoice.init(
       type: DataTypes.JSON,
       allowNull: true,
       field: 'combat_enemies_json',
+    },
+    arenaBackdropUrl: {
+      type: DataTypes.STRING(500),
+      allowNull: true,
+      field: 'arena_backdrop_url',
     },
   },
   {

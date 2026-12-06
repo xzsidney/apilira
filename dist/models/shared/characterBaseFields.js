@@ -41,6 +41,11 @@ exports.baseCharacterPopulationColumns = {
         type: sequelize_1.DataTypes.TEXT('long'),
         allowNull: true,
     },
+    combatSpriteUrl: {
+        type: sequelize_1.DataTypes.STRING(500),
+        allowNull: true,
+        field: 'combat_sprite_url',
+    },
     history: {
         type: sequelize_1.DataTypes.TEXT,
         allowNull: true,

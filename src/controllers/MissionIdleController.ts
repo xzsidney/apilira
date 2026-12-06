@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { DefinitionMissionIdle, CharacterActiveMission, CharacterVampire, DefinitionMissionIdleAction, CharacterVampireAttribute, DefinitionAttribute, CharacterVampireSkill, DefinitionSkill, DefinitionEquipment, CharacterKnownLocation, DefinitionLocation, WorldDistrictState, CharacterActivityLog } from '../models';
+import { DefinitionMissionIdle, CharacterActiveMission, CharacterVampire, DefinitionMissionIdleAction, CharacterVampireAttribute, DefinitionAttribute, CharacterVampireSkill, DefinitionSkill, DefinitionEquipment, CharacterKnownLocation, DefinitionLocation, WorldDistrictState, CharacterActivityLog, CharacterHaven } from '../models';
 import { Op } from 'sequelize';
 import { CharacterService } from '../services/CharacterService';
 import { NightCycleService } from '../services/NightCycleService';
@@ -675,6 +675,15 @@ export const resolveMission = async (req: Request, res: Response) => {
         report
       });
 
+      const havenExp = await CharacterHaven.findOne({ where: { characterId: character.id } });
+      const targetHavenLocExp = havenExp?.locationId || character.homeLocationId || null;
+      if (targetHavenLocExp) {
+        character.currentLocationId = targetHavenLocExp;
+      }
+      character.isRestingInHaven = true;
+      await character.save();
+      report.finalChanges.push('🏠 Você retornou automaticamente ao seu Refúgio ao concluir a operação.');
+
       activeMission.reportJson = JSON.stringify(report);
       await activeMission.save();
 
@@ -892,6 +901,15 @@ export const resolveMission = async (req: Request, res: Response) => {
         report
       });
     }
+
+    const haven = await CharacterHaven.findOne({ where: { characterId: character.id } });
+    const targetHavenLoc = haven?.locationId || character.homeLocationId || null;
+    if (targetHavenLoc) {
+      character.currentLocationId = targetHavenLoc;
+    }
+    character.isRestingInHaven = true;
+    await character.save();
+    report.finalChanges.push('🏠 Você retornou automaticamente ao seu Refúgio ao concluir a operação.');
 
     activeMission.reportJson = JSON.stringify(report);
     await activeMission.save();

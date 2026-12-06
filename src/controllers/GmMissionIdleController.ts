@@ -179,7 +179,9 @@ export const createAction = async (req: AuthenticatedRequest, res: Response) => 
       attributeReq, 
       skillReq, 
       successText, 
-      failureText 
+      failureText,
+      arenaBackdropUrl,
+      arena_backdrop_url,
     } = req.body;
     const userId = req.userId;
     const isLeadMaster = userId === "37339df8-b042-458d-8d9c-d15cf18adbd8" || req.userRole === "ADMIN";
@@ -211,7 +213,8 @@ export const createAction = async (req: AuthenticatedRequest, res: Response) => 
       attributeReq: attributeReq || null,
       skillReq: skillReq || null,
       successText,
-      failureText
+      failureText,
+      arenaBackdropUrl: (arenaBackdropUrl ?? arena_backdrop_url) || null
     } as any);
 
     return res.status(201).json(action);
@@ -232,7 +235,9 @@ export const updateAction = async (req: AuthenticatedRequest, res: Response) => 
       attributeReq, 
       skillReq, 
       successText, 
-      failureText 
+      failureText,
+      arenaBackdropUrl,
+      arena_backdrop_url,
     } = req.body;
     const userId = req.userId;
     const isLeadMaster = userId === "37339df8-b042-458d-8d9c-d15cf18adbd8" || req.userRole === "ADMIN";
@@ -257,6 +262,10 @@ export const updateAction = async (req: AuthenticatedRequest, res: Response) => 
     (action as any).skillReq = skillReq !== undefined ? (skillReq || null) : (action as any).skillReq;
     (action as any).successText = successText ?? (action as any).successText;
     (action as any).failureText = failureText ?? (action as any).failureText;
+    const incomingBackdrop = arenaBackdropUrl !== undefined ? arenaBackdropUrl : arena_backdrop_url;
+    if (incomingBackdrop !== undefined) {
+      (action as any).arenaBackdropUrl = incomingBackdrop || null;
+    }
 
     await action.save();
     return res.status(200).json(action);
