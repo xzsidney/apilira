@@ -223,9 +223,36 @@ const getActiveMission = async (req, res) => {
                 // FLUXO NORMAL NOTURNO
                 const isExpired = now >= expiresAt;
                 const totalDurationMs = Math.max(1000, expiresAt.getTime() - startedAt.getTime());
-                const stepDurationMs = totalDurationMs / Math.max(1, totalSteps);
+                const activeStepsCount = Math.max(1, fullReport.steps.filter((s) => !s.skippedDueToFailure).length);
+                const stepDurationMs = totalDurationMs / activeStepsCount;
                 for (let i = 0; i < totalSteps; i++) {
                     const rawStep = fullReport.steps[i];
+                    if (rawStep.skippedDueToFailure) {
+                        if (isExpired) {
+                            timelineSteps.push({
+                                order: i + 1,
+                                actionName: rawStep.actionName,
+                                pool: rawStep.pool,
+                                status: 'COMPLETED',
+                                passed: false,
+                                rolls: [],
+                                successes: 0,
+                                narrative: rawStep.narrative || 'Etapa cancelada após falha anterior.',
+                                entityType: rawStep.entityType,
+                                buildingLabel: rawStep.buildingLabel,
+                            });
+                        }
+                        else {
+                            timelineSteps.push({
+                                order: i + 1,
+                                actionName: rawStep.actionName,
+                                pool: rawStep.pool,
+                                status: 'LOCKED',
+                                narrative: 'Aguardando conclusão da etapa anterior para iniciar.',
+                            });
+                        }
+                        continue;
+                    }
                     const stepEndTime = new Date(startedAt.getTime() + (i + 1) * stepDurationMs);
                     const stepStartTime = new Date(startedAt.getTime() + i * stepDurationMs);
                     const stepTriggersCombat = rawStep.triggerCombatOn === 'ALWAYS' ||
@@ -587,6 +614,28 @@ const startMission = async (req, res) => {
                 missionFailed = true;
                 failedAtStep = i + 1;
                 report.isSuccess = false;
+                // Preenche as etapas restantes como planejadas (marcadas como abortadas após a falha)
+                for (let j = i + 1; j < actions.length; j++) {
+                    const remAction = actions[j];
+                    const remInferred = inferStepEntity(remAction, missionDef);
+                    report.steps.push({
+                        stepOrder: j + 1,
+                        actionName: remAction.name,
+                        pool: `${remAction.attributeReq} + ${remAction.skillReq} (${numDice} dados)`,
+                        difficulty,
+                        minSuccesses,
+                        rolls: [],
+                        successes: 0,
+                        passed: false,
+                        skippedDueToFailure: true,
+                        narrative: 'Etapa não executada — a operação foi interrompida na etapa anterior.',
+                        entityType: remInferred.entityType,
+                        buildingLabel: remInferred.buildingLabel,
+                        dialogueSnippet: remInferred.dialogueSnippet,
+                        triggerCombatOn: 'NONE',
+                        combatEnemiesJson: null,
+                    });
+                }
                 break; // Stop simulating if failed
             }
         }
