@@ -1,9 +1,19 @@
 "use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.finishCombatSession = exports.startCombatSession = exports.equipCombatDeck = exports.unlockCombatSkill = exports.getCharacterCombatSkills = void 0;
 const sequelize_1 = require("sequelize");
+const db_1 = __importDefault(require("../config/db"));
 const models_1 = require("../models");
 const CharacterService_1 = require("../services/CharacterService");
+function isAuthorizedForCharacter(req, character) {
+    if (req.userRole === 'MESTRE' || req.userRole === 'ADMIN') {
+        return true;
+    }
+    return Boolean(req.userId && character.userId && character.userId === req.userId);
+}
 function normalizeKey(value) {
     return String(value || '')
         .normalize('NFD')
@@ -108,6 +118,9 @@ const getCharacterCombatSkills = async (req, res) => {
         if (!character) {
             return res.status(404).json({ error: 'Personagem não encontrado.' });
         }
+        if (!isAuthorizedForCharacter(req, character)) {
+            return res.status(403).json({ error: 'Acesso negado: este personagem não pertence ao seu usuário.' });
+        }
         await ensureBasicSkillsUnlocked(characterId);
         const [catalog, ownedRows] = await Promise.all([
             models_1.DefinitionCombatSkill.findAll({
@@ -187,6 +200,9 @@ const unlockCombatSkill = async (req, res) => {
         ]);
         if (!character)
             return res.status(404).json({ error: 'Personagem não encontrado.' });
+        if (!isAuthorizedForCharacter(req, character)) {
+            return res.status(403).json({ error: 'Acesso negado: este personagem não pertence ao seu usuário.' });
+        }
         if (!skill)
             return res.status(404).json({ error: 'Skill de combate não encontrada.' });
         const existing = await models_1.CharacterCombatSkill.findOne({
@@ -253,6 +269,15 @@ const equipCombatDeck = async (req, res) => {
         }
         if (skillIds.length === 0 || skillIds.length > 3) {
             return res.status(400).json({ error: 'O deck deve conter entre 1 e 3 skills equipadas (além do Ataque Básico fixo).' });
+        }
+        const character = await models_1.CharacterVampire.findByPk(characterId, {
+            attributes: ['id', 'userId'],
+        });
+        if (!character) {
+            return res.status(404).json({ error: 'Personagem não encontrado.' });
+        }
+        if (!isAuthorizedForCharacter(req, character)) {
+            return res.status(403).json({ error: 'Acesso negado: este personagem não pertence ao seu usuário.' });
         }
         const uniqueIds = Array.from(new Set(skillIds.map(String)));
         const owned = await models_1.CharacterCombatSkill.findAll({
@@ -428,6 +453,9 @@ const startCombatSession = async (req, res) => {
         const character = await loadFullVampireForCombat(characterId);
         if (!character) {
             return res.status(404).json({ error: 'Personagem não encontrado.' });
+        }
+        if (!isAuthorizedForCharacter(req, character)) {
+            return res.status(403).json({ error: 'Acesso negado: este personagem não pertence ao seu usuário.' });
         }
         await ensureBasicSkillsUnlocked(characterId);
         const equippedRows = await models_1.CharacterCombatSkill.findAll({
@@ -638,87 +666,95 @@ const finishCombatSession = async (req, res) => {
         if (!character) {
             return res.status(404).json({ error: 'Personagem não encontrado.' });
         }
-        // 1. Persistir estado real de Vitalidade (convertendo HP da Arena 10+Vigor para caixas V5), Força de Vontade e Fome
-        if (playerState && typeof playerState === 'object') {
-            const maxBoxes = Math.max(4, Number(character.healthMax || 4));
-            let sup = Number(character.healthDamageSuperficial || 0);
-            let agg = Number(character.healthDamageAggravated || 0);
-            if (typeof playerState.arenaHpDamage === 'number' && typeof playerState.arenaMaxHp === 'number' && playerState.arenaMaxHp > 0) {
-                if (outcome === 'DEFEAT') {
-                    sup = maxBoxes;
-                    agg = 0;
+        if (!isAuthorizedForCharacter(req, character)) {
+            return res.status(403).json({ error: 'Acesso negado: este personagem não pertence ao seu usuário.' });
+        }
+        const softKilledNpcs = [];
+        await db_1.default.transaction(async (t) => {
+            // 1. Persistir estado real de Vitalidade (convertendo HP da Arena 10+Vigor para caixas V5), Força de Vontade e Fome
+            if (playerState && typeof playerState === 'object') {
+                const maxBoxes = Math.max(4, Number(character.healthMax || 4));
+                let sup = Number(character.healthDamageSuperficial || 0);
+                let agg = Number(character.healthDamageAggravated || 0);
+                if (typeof playerState.arenaHpDamage === 'number' && typeof playerState.arenaMaxHp === 'number' && playerState.arenaMaxHp > 0) {
+                    if (outcome === 'DEFEAT') {
+                        sup = maxBoxes;
+                        agg = 0;
+                    }
+                    else {
+                        const ratio = Math.max(0, Math.min(1, playerState.arenaHpDamage / playerState.arenaMaxHp));
+                        const convertedBoxes = Math.min(maxBoxes, Math.floor(ratio * maxBoxes));
+                        sup = Math.min(maxBoxes - agg, convertedBoxes);
+                    }
                 }
                 else {
-                    const ratio = Math.max(0, Math.min(1, playerState.arenaHpDamage / playerState.arenaMaxHp));
-                    const convertedBoxes = Math.min(maxBoxes, Math.floor(ratio * maxBoxes));
-                    sup = Math.min(maxBoxes - agg, convertedBoxes);
+                    sup = Math.max(0, Math.min(maxBoxes, Number(playerState.superficialDamage ?? sup)));
+                    agg = Math.max(0, Math.min(maxBoxes, Number(playerState.aggravatedDamage ?? agg)));
+                }
+                const wp = Math.max(0, Math.min(character.willpowerMax, Number(playerState.willpowerDamage ?? character.willpowerDamageSuperficial)));
+                const hunger = Math.max(0, Math.min(5, Number(playerState.hunger ?? character.hunger)));
+                character.healthDamageSuperficial = sup;
+                character.healthDamageAggravated = agg;
+                character.willpowerDamageSuperficial = wp;
+                character.hunger = hunger;
+                await character.save({ transaction: t });
+            }
+            // 2. Soft-Death de NPCs reais derrotados (se não protegidos)
+            if (outcome === 'VICTORY' && Array.isArray(defeatedEnemyIds) && defeatedEnemyIds.length > 0) {
+                const npcTargets = await models_1.CharacterVampire.findAll({
+                    where: {
+                        id: { [sequelize_1.Op.in]: defeatedEnemyIds.map(String) },
+                        isNpc: true,
+                        isProtected: false,
+                        status: { [sequelize_1.Op.ne]: 'DEAD' },
+                    },
+                    transaction: t,
+                });
+                for (const npc of npcTargets) {
+                    npc.status = 'DEAD';
+                    npc.killedByCharacterId = character.id;
+                    npc.diedAt = new Date();
+                    npc.deathCause = `Derrotado em combate tático por ${character.name}`;
+                    await npc.save({ transaction: t });
+                    softKilledNpcs.push(npc.name);
                 }
             }
-            else {
-                sup = Math.max(0, Math.min(maxBoxes, Number(playerState.superficialDamage ?? sup)));
-                agg = Math.max(0, Math.min(maxBoxes, Number(playerState.aggravatedDamage ?? agg)));
-            }
-            const wp = Math.max(0, Math.min(character.willpowerMax, Number(playerState.willpowerDamage ?? character.willpowerDamageSuperficial)));
-            const hunger = Math.max(0, Math.min(5, Number(playerState.hunger ?? character.hunger)));
-            character.healthDamageSuperficial = sup;
-            character.healthDamageAggravated = agg;
-            character.willpowerDamageSuperficial = wp;
-            character.hunger = hunger;
-            await character.save();
-        }
-        // 2. Soft-Death de NPCs reais derrotados (se não protegidos)
-        const softKilledNpcs = [];
-        if (outcome === 'VICTORY' && Array.isArray(defeatedEnemyIds) && defeatedEnemyIds.length > 0) {
-            const npcTargets = await models_1.CharacterVampire.findAll({
-                where: {
-                    id: { [sequelize_1.Op.in]: defeatedEnemyIds.map(String) },
-                    isNpc: true,
-                    isProtected: false,
-                    status: { [sequelize_1.Op.ne]: 'DEAD' },
-                },
-            });
-            for (const npc of npcTargets) {
-                npc.status = 'DEAD';
-                npc.killedByCharacterId = character.id;
-                npc.diedAt = new Date();
-                npc.deathCause = `Derrotado em combate tático por ${character.name}`;
-                await npc.save();
-                softKilledNpcs.push(npc.name);
-            }
-        }
-        // 3. Atualizar Missão AFK associada (se houver)
-        if (session.contextType === 'AFK_MISSION' && session.contextRefId) {
-            const activeMission = await models_1.CharacterActiveMission.findByPk(session.contextRefId);
-            if (activeMission && activeMission.reportJson) {
-                try {
-                    const report = JSON.parse(activeMission.reportJson);
-                    report.combatResolved = true;
-                    report.combatOutcome = outcome;
-                    if (outcome === 'DEFEAT') {
-                        report.isSuccess = false;
+            // 3. Atualizar Missão AFK associada (se houver)
+            if (session.contextType === 'AFK_MISSION' && session.contextRefId) {
+                const activeMission = await models_1.CharacterActiveMission.findByPk(session.contextRefId, {
+                    transaction: t,
+                });
+                if (activeMission && activeMission.reportJson) {
+                    try {
+                        const report = JSON.parse(activeMission.reportJson);
+                        report.combatResolved = true;
+                        report.combatOutcome = outcome;
+                        if (outcome === 'DEFEAT') {
+                            report.isSuccess = false;
+                        }
+                        activeMission.reportJson = JSON.stringify(report);
+                        await activeMission.save({ transaction: t });
                     }
-                    activeMission.reportJson = JSON.stringify(report);
-                    await activeMission.save();
-                }
-                catch {
-                    // ignore parse errors
+                    catch {
+                        // ignore parse errors
+                    }
                 }
             }
-        }
-        session.status = outcome;
-        session.resultJson = {
-            outcome,
-            playerState,
-            defeatedEnemyIds,
-            softKilledNpcs,
-            combatLogSummary: Array.isArray(combatLogSummary) ? combatLogSummary.slice(0, 20) : [],
-        };
-        await session.save();
-        await CharacterService_1.CharacterService.logActivity(character.id, 'COMBAT_ARENA', session.id, {
-            outcome,
-            contextType: session.contextType,
-            contextRefId: session.contextRefId,
-            softKilledNpcs,
+            session.status = outcome;
+            session.resultJson = {
+                outcome,
+                playerState,
+                defeatedEnemyIds,
+                softKilledNpcs,
+                combatLogSummary: Array.isArray(combatLogSummary) ? combatLogSummary.slice(0, 20) : [],
+            };
+            await session.save({ transaction: t });
+            await CharacterService_1.CharacterService.logActivity(character.id, 'COMBAT_ARENA', session.id, {
+                outcome,
+                contextType: session.contextType,
+                contextRefId: session.contextRefId,
+                softKilledNpcs,
+            }, t);
         });
         return res.status(200).json({
             success: true,

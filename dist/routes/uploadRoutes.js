@@ -8,6 +8,7 @@ const multer_1 = __importDefault(require("multer"));
 const path_1 = __importDefault(require("path"));
 const fs_1 = __importDefault(require("fs"));
 const uuid_1 = require("uuid");
+const authMiddleware_1 = require("../middlewares/authMiddleware");
 const router = (0, express_1.Router)();
 // Usa a pasta persistente se existir na env, senão usa a pasta local
 const uploadDir = process.env.PERSISTENT_UPLOAD_DIR || path_1.default.join(__dirname, '../../public/uploads');
@@ -55,8 +56,8 @@ const upload = (0, multer_1.default)({
         }
     }
 });
-// Endpoint de Upload
-router.post('/', upload.single('avatar'), (req, res) => {
+// Endpoint de Upload (autenticado)
+router.post('/', authMiddleware_1.authMiddleware, upload.single('avatar'), (req, res) => {
     try {
         if (!req.file) {
             return res.status(400).json({ error: 'Nenhum arquivo enviado.' });

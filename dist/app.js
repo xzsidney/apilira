@@ -11,13 +11,14 @@ const authRoutes_1 = __importDefault(require("./routes/authRoutes"));
 const swagger_1 = require("./config/swagger");
 const db_1 = __importDefault(require("./config/db"));
 const sequelize_1 = require("sequelize");
+const env_1 = require("./config/env");
 const app = (0, express_1.default)();
 // Security and utility middlewares
 app.use((0, helmet_1.default)({
     crossOriginResourcePolicy: { policy: "cross-origin" }
 }));
 app.use((0, cors_1.default)({
-    origin: ["https://liragames.com.br", "https://www.liragames.com.br", "http://localhost:3000", "http://localhost:5173"],
+    origin: env_1.ALLOWED_ORIGINS,
     methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
     credentials: true
 }));
@@ -101,11 +102,11 @@ app.get("/teste", async (req, res) => {
     }
     catch (error) {
         console.error("Erro no teste de banco:", error);
-        res.json({
+        const isProd = process.env.NODE_ENV === "production";
+        res.status(500).json({
             status: "error",
             message: "Falha na conexão com o banco de dados.",
-            details: error.message,
-            stack: error.stack
+            ...(isProd ? {} : { details: error?.message, stack: error?.stack })
         });
     }
 });

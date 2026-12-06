@@ -148,13 +148,13 @@ class CharacterService {
      * Registra a conclusão de uma atividade (Visual Novel ou Idle Mission)
      * e retorna verdadeiro se foi registrado com sucesso.
      */
-    static async logActivity(characterId, activityType, referenceId, resultData) {
+    static async logActivity(characterId, activityType, referenceId, resultData, transaction) {
         return await models_1.CharacterActivityLog.create({
             characterId,
             activityType,
             referenceId,
             resultData
-        });
+        }, transaction ? { transaction } : undefined);
     }
     /**
      * Checa quantas vezes o personagem completou essa atividade.

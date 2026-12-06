@@ -1,8 +1,19 @@
 import { Router } from "express";
+import rateLimit from "express-rate-limit";
 import { register, login, profile } from "../controllers/authController";
 import { authMiddleware } from "../middlewares/authMiddleware";
 
 const router = Router();
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutos
+  limit: 20, // máximo de 20 tentativas por IP na janela
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: "Muitas tentativas de autenticação. Tente novamente em alguns minutos.",
+  },
+});
 
 /**
  * @swagger
@@ -36,7 +47,7 @@ const router = Router();
  *       400:
  *         description: Validation error or email already in use
  */
-router.post("/register", register);
+router.post("/register", authLimiter, register);
 
 /**
  * @swagger
@@ -61,7 +72,7 @@ router.post("/register", register);
  *       401:
  *         description: Invalid credentials
  */
-router.post("/login", login);
+router.post("/login", authLimiter, login);
 
 /**
  * @swagger

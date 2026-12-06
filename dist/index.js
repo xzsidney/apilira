@@ -8,6 +8,7 @@ const socket_io_1 = require("socket.io");
 const dotenv_1 = __importDefault(require("dotenv"));
 dotenv_1.default.config();
 const app_1 = __importDefault(require("./app"));
+const env_1 = require("./config/env");
 const familySocketService_1 = require("./services/familySocketService");
 const WorldDirectorService_1 = require("./services/WorldDirectorService");
 const PORT = process.env.PORT || 3001;
@@ -15,7 +16,7 @@ const server = http_1.default.createServer(app_1.default);
 // Inicializa Socket.IO com suporte a CORS
 const io = new socket_io_1.Server(server, {
     cors: {
-        origin: ["https://liragames.com.br", "https://www.liragames.com.br", "http://localhost:3000", "http://localhost:5173"],
+        origin: env_1.ALLOWED_ORIGINS,
         methods: ["GET", "POST"],
         credentials: true,
     },

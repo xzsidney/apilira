@@ -3,6 +3,7 @@ import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
 import { v4 as uuidv4 } from 'uuid';
+import { authMiddleware } from '../middlewares/authMiddleware';
 
 const router = Router();
 
@@ -60,8 +61,8 @@ const upload = multer({
   }
 });
 
-// Endpoint de Upload
-router.post('/', upload.single('avatar'), (req: Request, res: Response) => {
+// Endpoint de Upload (autenticado)
+router.post('/', authMiddleware, upload.single('avatar'), (req: Request, res: Response) => {
   try {
     if (!req.file) {
       return res.status(400).json({ error: 'Nenhum arquivo enviado.' });

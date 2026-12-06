@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
+import { JWT_SECRET } from "../config/env";
 
 export interface AuthenticatedRequest extends Request {
   userId?: string;
@@ -25,10 +26,8 @@ export const authMiddleware = (req: AuthenticatedRequest, res: Response, next: N
     return res.status(401).json({ error: "Token malformatado" });
   }
 
-  const secret = process.env.JWT_SECRET || "lirarpg_super_secret_key_2026_971b8d43";
-
   try {
-    const decoded = jwt.verify(token, secret) as { id: string; role?: string };
+    const decoded = jwt.verify(token, JWT_SECRET) as { id: string; role?: string };
     req.userId = decoded.id;
     req.userRole = decoded.role;
     (req as any).user = { id: decoded.id, role: decoded.role };

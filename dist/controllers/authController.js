@@ -8,9 +8,9 @@ const bcryptjs_1 = __importDefault(require("bcryptjs"));
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 const authSchemas_1 = require("../schemas/authSchemas");
 const models_1 = require("../models");
+const env_1 = require("../config/env");
 const generateToken = (userId, role) => {
-    const secret = process.env.JWT_SECRET || "lirarpg_super_secret_key_2026_971b8d43";
-    return jsonwebtoken_1.default.sign({ id: userId, role }, secret, { expiresIn: "30d" });
+    return jsonwebtoken_1.default.sign({ id: userId, role }, env_1.JWT_SECRET, { expiresIn: "30d" });
 };
 const register = async (req, res) => {
     try {

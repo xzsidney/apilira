@@ -1,9 +1,22 @@
 "use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
+const express_rate_limit_1 = __importDefault(require("express-rate-limit"));
 const authController_1 = require("../controllers/authController");
 const authMiddleware_1 = require("../middlewares/authMiddleware");
 const router = (0, express_1.Router)();
+const authLimiter = (0, express_rate_limit_1.default)({
+    windowMs: 15 * 60 * 1000, // 15 minutos
+    limit: 20, // máximo de 20 tentativas por IP na janela
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+        error: "Muitas tentativas de autenticação. Tente novamente em alguns minutos.",
+    },
+});
 /**
  * @swagger
  * tags:
@@ -35,7 +48,7 @@ const router = (0, express_1.Router)();
  *       400:
  *         description: Validation error or email already in use
  */
-router.post("/register", authController_1.register);
+router.post("/register", authLimiter, authController_1.register);
 /**
  * @swagger
  * /api/auth/login:
@@ -59,7 +72,7 @@ router.post("/register", authController_1.register);
  *       401:
  *         description: Invalid credentials
  */
-router.post("/login", authController_1.login);
+router.post("/login", authLimiter, authController_1.login);
 /**
  * @swagger
  * /api/auth/profile:

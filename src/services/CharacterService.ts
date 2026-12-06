@@ -1,3 +1,4 @@
+import { Transaction } from 'sequelize';
 import { 
   CharacterVampire, 
   CharacterActivityLog,
@@ -171,13 +172,22 @@ export class CharacterService {
    * Registra a conclusão de uma atividade (Visual Novel ou Idle Mission)
    * e retorna verdadeiro se foi registrado com sucesso.
    */
-  static async logActivity(characterId: string, activityType: string, referenceId: string, resultData: any) {
-    return await CharacterActivityLog.create({
-      characterId,
-      activityType,
-      referenceId,
-      resultData
-    } as any);
+  static async logActivity(
+    characterId: string,
+    activityType: string,
+    referenceId: string,
+    resultData: any,
+    transaction?: Transaction
+  ) {
+    return await CharacterActivityLog.create(
+      {
+        characterId,
+        activityType,
+        referenceId,
+        resultData
+      } as any,
+      transaction ? { transaction } : undefined
+    );
   }
 
   /**

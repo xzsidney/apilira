@@ -4,10 +4,10 @@ import jwt from "jsonwebtoken";
 import { registerSchema, loginSchema } from "../schemas/authSchemas";
 import { AuthenticatedRequest } from "../middlewares/authMiddleware";
 import { User } from "../models";
+import { JWT_SECRET } from "../config/env";
 
 const generateToken = (userId: string, role: string): string => {
-  const secret = process.env.JWT_SECRET || "lirarpg_super_secret_key_2026_971b8d43";
-  return jwt.sign({ id: userId, role }, secret, { expiresIn: "30d" });
+  return jwt.sign({ id: userId, role }, JWT_SECRET, { expiresIn: "30d" });
 };
 
 export const register = async (req: AuthenticatedRequest, res: Response) => {

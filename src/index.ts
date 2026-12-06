@@ -4,6 +4,7 @@ import dotenv from "dotenv";
 dotenv.config();
 
 import app from "./app";
+import { ALLOWED_ORIGINS } from "./config/env";
 import { initFamilySocket } from "./services/familySocketService";
 import { WorldDirectorService } from "./services/WorldDirectorService";
 
@@ -14,7 +15,7 @@ const server = http.createServer(app);
 // Inicializa Socket.IO com suporte a CORS
 const io = new SocketIOServer(server, {
   cors: {
-    origin: ["https://liragames.com.br", "https://www.liragames.com.br", "http://localhost:3000", "http://localhost:5173"],
+    origin: ALLOWED_ORIGINS,
     methods: ["GET", "POST"],
     credentials: true,
   },

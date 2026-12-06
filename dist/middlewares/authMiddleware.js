@@ -5,6 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.requireRole = exports.authMiddleware = void 0;
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
+const env_1 = require("../config/env");
 const authMiddleware = (req, res, next) => {
     const authHeader = req.headers.authorization;
     if (!authHeader) {
@@ -18,9 +19,8 @@ const authMiddleware = (req, res, next) => {
     if (!/^Bearer$/i.test(scheme)) {
         return res.status(401).json({ error: "Token malformatado" });
     }
-    const secret = process.env.JWT_SECRET || "lirarpg_super_secret_key_2026_971b8d43";
     try {
-        const decoded = jsonwebtoken_1.default.verify(token, secret);
+        const decoded = jsonwebtoken_1.default.verify(token, env_1.JWT_SECRET);
         req.userId = decoded.id;
         req.userRole = decoded.role;
         req.user = { id: decoded.id, role: decoded.role };
