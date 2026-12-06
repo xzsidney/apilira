@@ -39,8 +39,11 @@ async function seedDistrictFeedingMissions() {
 
   await ensureAdditiveSchema();
 
+  const districtArg = process.argv.find((a) => a.startsWith('--district='));
+  const targetDistrict = districtArg ? districtArg.split('=')[1]?.trim() : undefined;
+
   const districts = await DefinitionLocation.findAll({
-    where: { level: 3 },
+    where: targetDistrict ? { level: 3, name: targetDistrict } : { level: 3 },
     order: [['name', 'ASC']],
   });
 
