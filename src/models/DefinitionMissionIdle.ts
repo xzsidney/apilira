@@ -16,9 +16,10 @@ export interface DefinitionMissionIdleAttributes {
   maxCompletions?: number | null;
   cooldownMinutes?: number;
   directorContext?: string | null;
+  requireHavenInDistrict?: boolean;
 }
 
-export interface DefinitionMissionIdleCreationAttributes extends Optional<DefinitionMissionIdleAttributes, 'id' | 'userId' | 'locationId' | 'allowedRequirements' | 'rewardsJson' | 'penaltiesJson' | 'maxCompletions' | 'cooldownMinutes' | 'directorContext'> {}
+export interface DefinitionMissionIdleCreationAttributes extends Optional<DefinitionMissionIdleAttributes, 'id' | 'userId' | 'locationId' | 'allowedRequirements' | 'rewardsJson' | 'penaltiesJson' | 'maxCompletions' | 'cooldownMinutes' | 'directorContext' | 'requireHavenInDistrict'> {}
 
 class DefinitionMissionIdle extends Model<DefinitionMissionIdleAttributes, DefinitionMissionIdleCreationAttributes> implements DefinitionMissionIdleAttributes {
   declare id: string;
@@ -35,6 +36,7 @@ class DefinitionMissionIdle extends Model<DefinitionMissionIdleAttributes, Defin
   declare maxCompletions: number | null;
   declare cooldownMinutes: number;
   declare directorContext: string | null;
+  declare requireHavenInDistrict: boolean;
 }
 
 DefinitionMissionIdle.init(
@@ -101,6 +103,12 @@ DefinitionMissionIdle.init(
       allowNull: true,
       defaultValue: null,
       field: 'director_context',
+    },
+    requireHavenInDistrict: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+      field: 'require_haven_in_district',
     }
   },
   {

@@ -28,6 +28,7 @@ import CharacterHaven from './CharacterHaven';
 import DefinitionMissionIdle from './DefinitionMissionIdle';
 import CharacterActiveMission from './CharacterActiveMission';
 import { DefinitionMissionIdleAction, initDefinitionMissionIdleAction } from './DefinitionMissionIdleAction';
+import DefinitionMissionActionRule from './DefinitionMissionActionRule';
 import DefinitionStoryAdventure from './DefinitionStoryAdventure';
 import DefinitionStoryNode from './DefinitionStoryNode';
 import DefinitionStoryChoice from './DefinitionStoryChoice';
@@ -204,6 +205,9 @@ CharacterActiveMission.belongsTo(DefinitionMissionIdle, { foreignKey: 'definitio
 
 DefinitionMissionIdle.hasMany(DefinitionMissionIdleAction, { as: 'Actions', foreignKey: 'missionId' });
 DefinitionMissionIdleAction.belongsTo(DefinitionMissionIdle, { foreignKey: 'missionId' });
+
+DefinitionMissionIdleAction.hasMany(DefinitionMissionActionRule, { as: 'Rules', foreignKey: 'action_id', constraints: false });
+DefinitionMissionActionRule.belongsTo(DefinitionMissionIdleAction, { as: 'Action', foreignKey: 'action_id', constraints: false });
 
 DefinitionLocation.hasMany(DefinitionMissionIdle, { as: 'missions', foreignKey: 'locationId' });
 DefinitionMissionIdle.belongsTo(DefinitionLocation, { foreignKey: 'locationId' });
@@ -394,6 +398,7 @@ export {
   DefinitionMissionIdle,
   CharacterActiveMission,
   DefinitionMissionIdleAction,
+  DefinitionMissionActionRule,
   DefinitionStoryAdventure,
   DefinitionStoryNode,
   DefinitionStoryChoice,

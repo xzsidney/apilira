@@ -65,7 +65,7 @@ function resolveMissionTier(mission) {
     };
 }
 async function loadProgressionContext(characterId, allMissions) {
-    const [charAttrs, charSkills, knownLocations, activityLogs, allDistricts] = await Promise.all([
+    const [charAttrs, charSkills, knownLocations, activityLogs, allDistricts, havenRow, charRow] = await Promise.all([
         models_1.CharacterVampireAttribute.findAll({
             where: { characterVampireId: characterId },
             include: [{ model: models_1.DefinitionAttribute }],
@@ -83,6 +83,13 @@ async function loadProgressionContext(characterId, allMissions) {
         models_1.DefinitionLocation.findAll({
             where: { level: 3 },
             attributes: ['id', 'name'],
+        }),
+        models_1.CharacterHaven.findOne({
+            where: { characterId },
+            attributes: ['locationId'],
+        }),
+        models_1.CharacterVampire.findByPk(characterId, {
+            attributes: ['homeLocationId'],
         }),
     ]);
     const attributes = new Map();
@@ -143,10 +150,16 @@ async function loadProgressionContext(characterId, allMissions) {
             tier,
         };
     });
+    const havenLocationId = havenRow?.locationId
+        ? String(havenRow.locationId)
+        : charRow?.homeLocationId
+            ? String(charRow.homeLocationId)
+            : null;
     return {
         attributes,
         skills,
         discoveredLocationIds,
+        havenLocationId,
         completedMissionIds,
         completionCounts,
         locationNames,
@@ -157,16 +170,27 @@ function evaluateMissionProgression(mission, context) {
     const { tier, tierLabel } = resolveMissionTier(mission);
     const allowed = parseAllowedRequirements(mission.allowedRequirements);
     const requirements = [];
-    // 1. DISTRICT requirement
+    // 1. DISTRICT / HAVEN requirement
+    const requireHaven = Boolean(mission.requireHavenInDistrict || allowed.requireHavenInDistrict);
     if (mission.locationId) {
         const locId = String(mission.locationId);
         const locName = context.locationNames.get(locId) || 'Território Alvo';
-        const met = context.discoveredLocationIds.has(locId);
-        requirements.push({
-            type: 'DISTRICT',
-            label: `Explorar o bairro ${locName}`,
-            met,
-        });
+        if (requireHaven) {
+            const met = context.havenLocationId === locId;
+            requirements.push({
+                type: 'DISTRICT',
+                label: `Refúgio localizado em ${locName}`,
+                met,
+            });
+        }
+        else {
+            const met = context.discoveredLocationIds.has(locId);
+            requirements.push({
+                type: 'DISTRICT',
+                label: `Explorar o bairro ${locName}`,
+                met,
+            });
+        }
     }
     // 2. ATTRIBUTE & SKILL requirements
     const minAttributes = allowed.minAttributes && typeof allowed.minAttributes === 'object' ? allowed.minAttributes : {};

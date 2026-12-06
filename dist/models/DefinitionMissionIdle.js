@@ -70,6 +70,12 @@ DefinitionMissionIdle.init({
         allowNull: true,
         defaultValue: null,
         field: 'director_context',
+    },
+    requireHavenInDistrict: {
+        type: sequelize_1.DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false,
+        field: 'require_haven_in_district',
     }
 }, {
     sequelize: database_1.default,

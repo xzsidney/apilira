@@ -338,7 +338,20 @@ const startMission = async (req, res) => {
             return found ? found.value : 0;
         };
         const missionDef = await models_1.DefinitionMissionIdle.findByPk(definitionMissionIdleId, {
-            include: [{ model: models_1.DefinitionMissionIdleAction, as: 'Actions' }]
+            include: [
+                {
+                    model: models_1.DefinitionMissionIdleAction,
+                    as: 'Actions',
+                    include: [
+                        {
+                            model: models_1.DefinitionMissionActionRule,
+                            as: 'Rules',
+                            where: { isActive: true },
+                            required: false,
+                        },
+                    ],
+                },
+            ],
         });
         if (!missionDef) {
             return res.status(404).json({ error: 'Mission not found' });
@@ -426,22 +439,43 @@ const startMission = async (req, res) => {
             targetLocation: transit.toLocationName,
             isSunHazardTriggered: nightAdvance.isSunHazardTriggered,
             steps: [],
-            finalChanges: []
+            finalChanges: [],
+            actionEffects: {
+                hasActionRules: false,
+                hungerDelta: 0,
+                setHungerTo: null,
+                stainsDelta: 0,
+                triggerRemorseCheck: false,
+                applyTags: [],
+                triggerSoftDeath: false,
+                suppressSoftDeath: false,
+            },
         };
         let missionFailed = false;
         let failedAtStep = 0;
         const hungerDiceCount = Math.max(0, Math.min(5, character.hunger || 0));
         for (let i = 0; i < actions.length; i++) {
             const action = actions[i];
+            const rules = (action.Rules || []).filter((r) => r.isActive !== false);
+            if (rules.length > 0) {
+                report.actionEffects.hasActionRules = true;
+            }
             // Dice pool calculation
             const attrVal = action.attributeReq ? getAttrVal(action.attributeReq) : 1;
             const skillVal = action.skillReq ? getSkillVal(action.skillReq) : 0;
+            const isUntrained = Boolean(action.skillReq) && skillVal === 0;
+            const untrainedRule = isUntrained
+                ? rules.find((r) => r.conditionType === 'IF_UNTRAINED')
+                : null;
+            const baseStepDifficulty = untrainedRule?.difficultyOverride ?? action.difficulty ?? 6;
+            const minSuccesses = Math.max(1, untrainedRule?.minSuccessesOverride ?? 1);
             const numDice = attrVal + skillVal;
-            const difficulty = Math.min(10, (action.difficulty || 6) + activeDifficultyPenalty);
+            const difficulty = Math.min(10, baseStepDifficulty + activeDifficultyPenalty);
             let successes = 0;
             let tensCount = 0;
             let hungerTenRolled = false;
             let hungerOneRolled = false;
+            let anyOneRolled = false;
             const diceRolls = [];
             const effectiveHungerDice = Math.min(hungerDiceCount, numDice);
             for (let d = 0; d < numDice; d++) {
@@ -456,25 +490,82 @@ const startMission = async (req, res) => {
                     if (isHungerDie)
                         hungerTenRolled = true;
                 }
-                if (roll === 1 && isHungerDie) {
-                    hungerOneRolled = true;
+                if (roll === 1) {
+                    anyOneRolled = true;
+                    if (isHungerDie)
+                        hungerOneRolled = true;
                 }
             }
-            if (successes > 0 && tensCount >= 2 && hungerTenRolled) {
+            const stepPassed = successes >= minSuccesses;
+            const stepMessyCritical = stepPassed && tensCount >= 2 && hungerTenRolled;
+            const critFailRule = rules.find((r) => r.conditionType === 'ON_CRITICAL_FAILURE');
+            const allowNoHungerCrit = Boolean(critFailRule?.allowCriticalWithoutHunger);
+            const stepBestialFailure = !stepPassed && (hungerOneRolled || (allowNoHungerCrit && anyOneRolled));
+            if (stepMessyCritical) {
                 report.isMessyCritical = true;
             }
-            if (successes === 0 && hungerOneRolled) {
+            if (stepBestialFailure) {
                 report.isBestialFailure = true;
+            }
+            // Avalia regras vinculadas ao passo
+            let matchedOutcomeRules = [];
+            if (stepPassed) {
+                const messyRules = stepMessyCritical
+                    ? rules.filter((r) => r.conditionType === 'ON_MESSY_CRITICAL')
+                    : [];
+                matchedOutcomeRules =
+                    messyRules.length > 0
+                        ? messyRules
+                        : rules.filter((r) => r.conditionType === 'ON_SUCCESS');
+            }
+            else {
+                const critRules = stepBestialFailure
+                    ? rules.filter((r) => r.conditionType === 'ON_CRITICAL_FAILURE')
+                    : [];
+                matchedOutcomeRules =
+                    critRules.length > 0
+                        ? critRules
+                        : rules.filter((r) => r.conditionType === 'ON_FAILURE');
+            }
+            for (const rule of matchedOutcomeRules) {
+                if (rule.setHungerTo !== null && rule.setHungerTo !== undefined) {
+                    report.actionEffects.setHungerTo = Number(rule.setHungerTo);
+                }
+                if (rule.hungerDelta) {
+                    report.actionEffects.hungerDelta += Number(rule.hungerDelta);
+                }
+                if (rule.hungerDeltaPerSuccess) {
+                    report.actionEffects.hungerDelta += Number(rule.hungerDeltaPerSuccess) * successes;
+                }
+                if (rule.stainsDelta) {
+                    report.actionEffects.stainsDelta += Number(rule.stainsDelta);
+                }
+                if (rule.triggerRemorseCheck) {
+                    report.actionEffects.triggerRemorseCheck = true;
+                }
+                if (rule.applyTag && !report.actionEffects.applyTags.includes(rule.applyTag)) {
+                    report.actionEffects.applyTags.push(rule.applyTag);
+                }
+                if (rule.triggerSoftDeath) {
+                    report.actionEffects.triggerSoftDeath = true;
+                }
+                else if (!stepPassed) {
+                    report.actionEffects.suppressSoftDeath = true;
+                }
             }
             const inferred = inferStepEntity(action, missionDef);
             const stepLog = {
                 stepOrder: i + 1,
                 actionName: action.name,
                 pool: `${action.attributeReq} + ${action.skillReq} (${numDice} dados)`,
+                difficulty,
+                minSuccesses,
                 rolls: diceRolls,
                 successes,
-                passed: successes > 0,
-                narrative: successes > 0 ? action.successText : action.failureText,
+                passed: stepPassed,
+                isMessyCritical: stepMessyCritical,
+                isCriticalFailure: stepBestialFailure,
+                narrative: stepPassed ? action.successText : action.failureText,
                 entityType: inferred.entityType,
                 buildingLabel: inferred.buildingLabel,
                 dialogueSnippet: inferred.dialogueSnippet,
@@ -482,22 +573,18 @@ const startMission = async (req, res) => {
                 combatEnemiesJson: action.combatEnemiesJson || null,
             };
             report.steps.push(stepLog);
-            if (successes === 0) {
+            if (!stepPassed) {
                 missionFailed = true;
                 failedAtStep = i + 1;
                 report.isSuccess = false;
                 break; // Stop simulating if failed
             }
         }
-        // Set expiration based on failure or success
+        // Set expiration based on failure or success (em milissegundos para suportar passos de 30s)
         const startedAt = new Date();
-        const expiresAt = new Date(startedAt);
-        if (missionFailed) {
-            expiresAt.setMinutes(expiresAt.getMinutes() + (failedAtStep * stepDurationMinutes));
-        }
-        else {
-            expiresAt.setMinutes(expiresAt.getMinutes() + missionDef.durationMinutes);
-        }
+        const expiresAt = missionFailed
+            ? new Date(startedAt.getTime() + failedAtStep * stepDurationMinutes * 60_000)
+            : new Date(startedAt.getTime() + missionDef.durationMinutes * 60_000);
         const newActiveMission = await models_1.CharacterActiveMission.create({
             characterId,
             definitionMissionIdleId,
@@ -629,7 +716,9 @@ const resolveMission = async (req, res) => {
         };
         const rewards = parseJson(missionDef.rewardsJson);
         const penalties = parseJson(missionDef.penaltiesJson);
+        const actionEffects = report.actionEffects || null;
         if (report.isSuccess) {
+            const prevHunger = Number(character.hunger || 0);
             const impact = {};
             if (rewards.hunger)
                 impact.hunger = Number(rewards.hunger);
@@ -649,12 +738,58 @@ const resolveMission = async (req, res) => {
                 impact.attributeBonus = rewards.attributeBonus;
             if (rewards.skillBonus?.name && rewards.skillBonus?.value)
                 impact.skillBonus = rewards.skillBonus;
+            if (actionEffects) {
+                if (actionEffects.setHungerTo !== null && actionEffects.setHungerTo !== undefined) {
+                    impact.hunger = Number(actionEffects.setHungerTo) - prevHunger;
+                }
+                else if (actionEffects.hungerDelta) {
+                    impact.hunger = (impact.hunger || 0) + Number(actionEffects.hungerDelta);
+                }
+                if (actionEffects.stainsDelta) {
+                    impact.stains = (impact.stains || 0) + Number(actionEffects.stainsDelta);
+                }
+            }
             await CharacterService_1.CharacterService.applyImpact(character.id, impact);
             await character.reload();
             if (rewards.exp)
                 report.finalChanges.push(`✨ Ganhou +${rewards.exp} XP.`);
-            if (rewards.hunger)
+            if (actionEffects?.setHungerTo !== null && actionEffects?.setHungerTo !== undefined) {
+                report.finalChanges.push(`🩸 A Besta drenou a vítima até o fim! Fome zerada (${character.hunger}/5).`);
+            }
+            else if (impact.hunger && impact.hunger < 0) {
+                const satiated = Math.max(0, prevHunger - Number(character.hunger || 0));
+                if (satiated > 0) {
+                    report.finalChanges.push(`🩸 Fome saciada em ${satiated} ponto(s) (Atual: ${character.hunger}/5).`);
+                }
+                else {
+                    report.finalChanges.push(`🩸 Você já estava saciado (Fome: 0/5).`);
+                }
+            }
+            else if (rewards.hunger) {
                 report.finalChanges.push(`🩸 Fome saciada em ${Math.abs(rewards.hunger)} ponto(s) (Atual: ${character.hunger}/5).`);
+            }
+            if (actionEffects?.stainsDelta > 0) {
+                report.finalChanges.push(`🥀 Recebeu +${actionEffects.stainsDelta} Mancha(s) na Humanidade pelo assassinato.`);
+            }
+            if (actionEffects?.triggerRemorseCheck) {
+                const emptyBoxes = Math.max(1, 10 - (character.humanity ?? 7) - (character.stains ?? 0));
+                let remorseSuccesses = 0;
+                for (let r = 0; r < emptyBoxes; r++) {
+                    const roll = Math.floor(Math.random() * 10) + 1;
+                    if (roll >= 6)
+                        remorseSuccesses++;
+                }
+                character.stains = 0;
+                if (remorseSuccesses > 0) {
+                    await character.save();
+                    report.finalChanges.push(`🕊️ Teste de Remorso (${emptyBoxes}d10 → ${remorseSuccesses} sucesso(s)): Você sentiu o peso da morte e manteve sua Humanidade (${character.humanity}/10).`);
+                }
+                else {
+                    character.humanity = Math.max(0, (character.humanity ?? 7) - 1);
+                    await character.save();
+                    report.finalChanges.push(`🥀 Teste de Remorso falhou (${emptyBoxes}d10 → 0 sucessos): A Besta endureceu seu coração (-1 Humanidade, atual: ${character.humanity}/10).`);
+                }
+            }
             if (rewards.money)
                 report.finalChanges.push(`💵 Obteve R$ ${rewards.money} em recursos e espólio financeiro.`);
             if (rewards.equipmentDropId) {
@@ -710,7 +845,10 @@ const resolveMission = async (req, res) => {
                 if (messyRes.tagsApplied.length > 0 || messyRes.newsCreated > 0 || messyRes.newsGrouped > 0) {
                     report.finalChanges.push(`🩸 Crítico Despudorado! Sua brutalidade deixou rastros comentados na SchreckNET.`);
                 }
-                if (missionDef.category === 'HUNT' || missionDef.directorContext === 'HUNT') {
+                const shouldApplySoftDeath = actionEffects?.hasActionRules
+                    ? Boolean(actionEffects.triggerSoftDeath)
+                    : (missionDef.category === 'HUNT' || missionDef.directorContext === 'HUNT');
+                if (shouldApplySoftDeath) {
                     const huntDeath = await WorldDirectorService_1.WorldDirectorService.applySoftDeath({
                         districtId: missionDef.locationId || null,
                         killerCharacterId: character.id,
@@ -766,10 +904,22 @@ const resolveMission = async (req, res) => {
                 impact.money = -Math.abs(Number(penalties.money));
             if (penalties.lostEquipmentId)
                 impact.lostEquipmentId = penalties.lostEquipmentId;
+            if (actionEffects) {
+                if (actionEffects.hungerDelta) {
+                    impact.hunger = (impact.hunger || 0) + Number(actionEffects.hungerDelta);
+                }
+                if (actionEffects.stainsDelta) {
+                    impact.stains = (impact.stains || 0) + Number(actionEffects.stainsDelta);
+                }
+            }
             await CharacterService_1.CharacterService.applyImpact(character.id, impact);
             await character.reload();
-            if (penalties.hunger)
-                report.finalChanges.push(`🩸 A agitação da Besta aumentou a Fome em +${penalties.hunger} (Atual: ${character.hunger}/5).`);
+            if (impact.hunger && impact.hunger > 0) {
+                report.finalChanges.push(`🩸 A agitação da Besta aumentou a Fome em +${impact.hunger} (Atual: ${character.hunger}/5).`);
+            }
+            if (!report.isBestialFailure && actionEffects?.hasActionRules && !impact.hunger) {
+                report.finalChanges.push(`💨 A vítima escapou na escuridão antes que você pudesse se alimentar.`);
+            }
             if (penalties.money)
                 report.finalChanges.push(`💸 Teve R$ ${penalties.money} confiscados ou perdidos no recuo.`);
             if (penalties.lostEquipmentId) {
@@ -815,7 +965,20 @@ const resolveMission = async (req, res) => {
                 if (directorRes.heatDeltaApplied > 0) {
                     report.finalChanges.push(`📺 O incidente aumentou o alerta policial em ${report.targetLocation || 'Nocturna'} (+${directorRes.heatDeltaApplied} Heat).`);
                 }
-                if (report.isBestialFailure && (missionDef.category === 'HUNT' || missionDef.directorContext === 'HUNT')) {
+                if (Array.isArray(actionEffects?.applyTags) && actionEffects.applyTags.length > 0) {
+                    for (const tagCode of actionEffects.applyTags) {
+                        await WorldDirectorService_1.WorldDirectorService.applyCharacterTag({
+                            characterId: character.id,
+                            tagCode,
+                            districtId: missionDef.locationId || null,
+                        });
+                        report.finalChanges.push(`🚨 A vítima escapou e acionou as autoridades! Você recebeu a marca [${tagCode}].`);
+                    }
+                }
+                const shouldApplyFailureSoftDeath = actionEffects?.hasActionRules
+                    ? Boolean(actionEffects.triggerSoftDeath)
+                    : Boolean(report.isBestialFailure && (missionDef.category === 'HUNT' || missionDef.directorContext === 'HUNT'));
+                if (shouldApplyFailureSoftDeath) {
                     const huntDeath = await WorldDirectorService_1.WorldDirectorService.applySoftDeath({
                         districtId: missionDef.locationId || null,
                         killerCharacterId: character.id,
