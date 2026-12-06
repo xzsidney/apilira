@@ -384,6 +384,16 @@ export const startCombatSession = async (req: Request, res: Response) => {
       status: 'ACTIVE',
     });
 
+    // Garante que o jogador tenha pelo menos 2 caixas saudáveis ao entrar na Arena (ou vida cheia no Treino)
+    const isTraining = contextType === 'TRAINING';
+    const maxHp = Math.max(4, Number(character.healthMax || 4));
+    let startSup = isTraining ? 0 : Number(character.healthDamageSuperficial || 0);
+    let startAgg = isTraining ? 0 : Number(character.healthDamageAggravated || 0);
+    if (startSup + startAgg >= maxHp - 1) {
+      startAgg = Math.min(startAgg, Math.max(0, maxHp - 2));
+      startSup = Math.min(startSup, Math.max(0, maxHp - 2 - startAgg));
+    }
+
     return res.status(201).json({
       combatSessionId: session.id,
       contextType,
@@ -395,11 +405,11 @@ export const startCombatSession = async (req: Request, res: Response) => {
         generation: character.generation,
         avatarUrl: character.avatarUrl,
         hunger: character.hunger,
-        healthMax: character.healthMax,
-        healthDamageSuperficial: character.healthDamageSuperficial,
-        healthDamageAggravated: character.healthDamageAggravated,
+        healthMax: maxHp,
+        healthDamageSuperficial: startSup,
+        healthDamageAggravated: startAgg,
         willpowerMax: character.willpowerMax,
-        willpowerDamageSuperficial: character.willpowerDamageSuperficial,
+        willpowerDamageSuperficial: isTraining ? 0 : character.willpowerDamageSuperficial,
         attributes,
         skills,
         disciplines,

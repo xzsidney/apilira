@@ -406,6 +406,28 @@ async function main() {
                 });
             }
             await models_1.DefinitionMissionIdleAction.destroy({ where: { missionId: testMission.id } });
+            const TEST_ENEMIES = [
+                {
+                    id: 'enemy-gangrel-enforcer',
+                    name: 'Vetor, o Bruto',
+                    epithet: 'Batedor Gangrel',
+                    clan: 'Gangrel',
+                    species: 'VAMPIRE',
+                    tier: 'Neófito',
+                    attributes: { forca: 3, destreza: 3, vigor: 3, raciocinio: 2, determinacao: 2, manipulacao: 1 },
+                    abilities: { briga: 3, armasBrancas: 1, armasDeFogo: 1, furtividade: 2, esquiva: 2, lideranca: 1, subterfugio: 1, ocultismo: 1 },
+                },
+                {
+                    id: 'enemy-tremere-acolyte',
+                    name: 'Soren, o Acólito',
+                    epithet: 'Feiticeiro Tremere',
+                    clan: 'Tremere',
+                    species: 'VAMPIRE',
+                    tier: 'Neófito',
+                    attributes: { forca: 2, destreza: 2, vigor: 2, raciocinio: 3, determinacao: 3, manipulacao: 2 },
+                    abilities: { briga: 1, armasBrancas: 1, armasDeFogo: 1, furtividade: 1, esquiva: 2, lideranca: 2, subterfugio: 2, ocultismo: 3 },
+                },
+            ];
             await models_1.DefinitionMissionIdleAction.create({
                 missionId: testMission.id,
                 stepOrder: 1,
@@ -416,8 +438,8 @@ async function main() {
                 difficulty: 5,
                 successText: 'Você se aproxima em silêncio, mas a dupla rival sente sua presença e saca as armas!',
                 failureText: 'Um latão metálico cai no chão — os dois rivais cercam o beco imediatamente!',
-                triggerCombatOn: 'NONE',
-                combatEnemiesJson: null,
+                triggerCombatOn: 'ON_FAILURE',
+                combatEnemiesJson: TEST_ENEMIES,
             });
             await models_1.DefinitionMissionIdleAction.create({
                 missionId: testMission.id,
@@ -430,28 +452,7 @@ async function main() {
                 successText: 'Você abre caminho à força e entra na Arena Tática V5!',
                 failureText: 'A emboscada se fecha e o combate na Arena Tática V5 é inevitável!',
                 triggerCombatOn: 'ALWAYS',
-                combatEnemiesJson: [
-                    {
-                        id: 'enemy-gangrel-enforcer',
-                        name: 'Vetor, o Bruto',
-                        epithet: 'Batedor Gangrel',
-                        clan: 'Gangrel',
-                        species: 'VAMPIRE',
-                        tier: 'Neófito',
-                        attributes: { forca: 3, destreza: 3, vigor: 3, raciocinio: 2, determinacao: 2, manipulacao: 1 },
-                        abilities: { briga: 3, armasBrancas: 1, armasDeFogo: 1, furtividade: 2, esquiva: 2, lideranca: 1, subterfugio: 1, ocultismo: 1 },
-                    },
-                    {
-                        id: 'enemy-tremere-acolyte',
-                        name: 'Soren, o Acólito',
-                        epithet: 'Feiticeiro Tremere',
-                        clan: 'Tremere',
-                        species: 'VAMPIRE',
-                        tier: 'Neófito',
-                        attributes: { forca: 2, destreza: 2, vigor: 2, raciocinio: 3, determinacao: 3, manipulacao: 2 },
-                        abilities: { briga: 1, armasBrancas: 1, armasDeFogo: 1, furtividade: 1, esquiva: 2, lideranca: 2, subterfugio: 2, ocultismo: 3 },
-                    },
-                ],
+                combatEnemiesJson: TEST_ENEMIES,
             });
             console.log(`✅ Missão de teste de Arena criada/atualizada em ${targetDistrict.name}: "${missionTitle}"`);
         }
