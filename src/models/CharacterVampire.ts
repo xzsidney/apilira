@@ -87,7 +87,7 @@ export function initCharacterVampire(sequelize: Sequelize) {
       userId: {
         type: DataTypes.STRING(36),
         allowNull: true,
-        references: { model: 'User', key: 'id' },
+        references: { model: 'users', key: 'id' },
         onDelete: 'CASCADE',
       },
       isNpc: {
@@ -98,25 +98,25 @@ export function initCharacterVampire(sequelize: Sequelize) {
       clanId: {
         type: DataTypes.STRING(36),
         allowNull: true,
-        references: { model: 'DefinitionClan', key: 'id' },
+        references: { model: 'definition_clans', key: 'id' },
         onDelete: 'SET NULL',
       },
       predatorId: {
         type: DataTypes.STRING(36),
         allowNull: true,
-        references: { model: 'DefinitionPredator', key: 'id' },
+        references: { model: 'definition_predators', key: 'id' },
         onDelete: 'SET NULL',
       },
       resonanceId: {
         type: DataTypes.STRING(36),
         allowNull: true,
-        references: { model: 'DefinitionResonance', key: 'id' },
+        references: { model: 'definition_resonances', key: 'id' },
         onDelete: 'SET NULL',
       },
       bloodPotencyId: {
         type: DataTypes.STRING(36),
         allowNull: true,
-        references: { model: 'DefinitionBloodPotency', key: 'id' },
+        references: { model: 'definition_blood_potencies', key: 'id' },
         onDelete: 'SET NULL',
       },
       name: { type: DataTypes.STRING, allowNull: false },
@@ -176,7 +176,7 @@ export function initCharacterVampire(sequelize: Sequelize) {
     },
     {
       sequelize,
-      tableName: 'CharacterVampire',
+      tableName: 'character_vampires',
       freezeTableName: true,
       timestamps: true,
     }

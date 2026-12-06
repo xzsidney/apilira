@@ -18,7 +18,7 @@ export const register = async (req: AuthenticatedRequest, res: Response) => {
       return res.status(400).json({ error: firstError, errors: validated.error.errors, message: firstError });
     }
 
-    const { email, password, role } = validated.data;
+    const { email, password } = validated.data;
     const finalName = validated.data.name || validated.data.username || "Jogador";
 
     // Check if user already exists
@@ -30,17 +30,26 @@ export const register = async (req: AuthenticatedRequest, res: Response) => {
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // Create user
+    // Create user (role sempre JOGADOR no registro público)
     const user = await User.create({
       name: finalName,
       email,
       password: hashedPassword,
-      role: role as any,
+      role: "JOGADOR",
     });
 
     const token = generateToken(user.id, user.role);
 
-    return res.status(201).json({ user, token });
+    return res.status(201).json({
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        createdAt: user.createdAt,
+      },
+      token,
+    });
   } catch (error) {
     console.error("Erro no registro:", error);
     return res.status(500).json({ error: "Erro interno no servidor" });

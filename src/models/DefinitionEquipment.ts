@@ -83,7 +83,7 @@ export function initDefinitionEquipment(sequelize: Sequelize) {
     },
     {
       sequelize,
-      tableName: 'DefinitionEquipment',
+      tableName: 'definition_equipments',
       freezeTableName: true,
       timestamps: true,
     }

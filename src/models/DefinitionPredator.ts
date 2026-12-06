@@ -43,7 +43,7 @@ export function initDefinitionPredator(sequelize: Sequelize) {
     },
     {
       sequelize,
-      tableName: 'DefinitionPredator',
+      tableName: 'definition_predators',
       freezeTableName: true,
       timestamps: true,
     }

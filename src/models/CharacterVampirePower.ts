@@ -11,19 +11,19 @@ export function initCharacterVampirePower(sequelize: Sequelize) {
       characterVampireId: {
         type: DataTypes.STRING(36),
         primaryKey: true,
-        references: { model: 'CharacterVampire', key: 'id' },
+        references: { model: 'character_vampires', key: 'id' },
         onDelete: 'CASCADE',
       },
       definitionDisciplinePowerId: {
         type: DataTypes.STRING(36),
         primaryKey: true,
-        references: { model: 'DefinitionDisciplinePower', key: 'id' },
+        references: { model: 'definition_discipline_powers', key: 'id' },
         onDelete: 'CASCADE',
       },
     },
     {
       sequelize,
-      tableName: 'CharacterVampirePower',
+      tableName: 'character_vampire_powers',
       freezeTableName: true,
       timestamps: false,
     }

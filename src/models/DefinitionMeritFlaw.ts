@@ -48,7 +48,7 @@ export function initDefinitionMeritFlaw(sequelize: Sequelize) {
     },
     {
       sequelize,
-      tableName: 'DefinitionMeritFlaw',
+      tableName: 'definition_merits_flaws',
       freezeTableName: true,
       timestamps: true,
     }

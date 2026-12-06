@@ -38,7 +38,7 @@ CharacterCombatSkill.init(
       type: DataTypes.STRING(36),
       allowNull: false,
       field: 'character_vampire_id',
-      references: { model: 'CharacterVampire', key: 'id' },
+      references: { model: 'character_vampires', key: 'id' },
       onDelete: 'CASCADE',
     },
     combatSkillId: {

@@ -12,13 +12,13 @@ export function initCharacterVampireAttribute(sequelize: Sequelize) {
       characterVampireId: {
         type: DataTypes.STRING(36),
         primaryKey: true,
-        references: { model: 'CharacterVampire', key: 'id' },
+        references: { model: 'character_vampires', key: 'id' },
         onDelete: 'CASCADE',
       },
       definitionAttributeId: {
         type: DataTypes.STRING(36),
         primaryKey: true,
-        references: { model: 'DefinitionAttribute', key: 'id' },
+        references: { model: 'definition_attributes', key: 'id' },
         onDelete: 'CASCADE',
       },
       value: {
@@ -29,7 +29,7 @@ export function initCharacterVampireAttribute(sequelize: Sequelize) {
     },
     {
       sequelize,
-      tableName: 'CharacterVampireAttribute',
+      tableName: 'character_vampire_attributes',
       freezeTableName: true,
       timestamps: false,
     }

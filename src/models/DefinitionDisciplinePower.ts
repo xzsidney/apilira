@@ -28,7 +28,7 @@ export function initDefinitionDisciplinePower(sequelize: Sequelize) {
         type: DataTypes.STRING(36),
         allowNull: false,
         references: {
-          model: 'DefinitionDiscipline',
+          model: 'definition_disciplines',
           key: 'id',
         },
         onDelete: 'CASCADE',
@@ -76,7 +76,7 @@ export function initDefinitionDisciplinePower(sequelize: Sequelize) {
     },
     {
       sequelize,
-      tableName: 'DefinitionDisciplinePower',
+      tableName: 'definition_discipline_powers',
       freezeTableName: true,
       timestamps: true,
     }

@@ -65,10 +65,13 @@ export const listAvailableMissions = async (req: Request, res: Response) => {
       return res.status(200).json(plain);
     }
 
-    const allMissionsForChain = await DefinitionMissionIdle.findAll({
-      where: { category: { [Op.notIn]: ['RECON', 'EXPLORE'] } },
-      attributes: ['id', 'title', 'locationId', 'category', 'baseDifficulty', 'allowedRequirements'],
-    });
+    const isFilteredByCategory = Boolean(category && category !== 'RECON' && category !== 'EXPLORE');
+    const allMissionsForChain = isFilteredByCategory
+      ? await DefinitionMissionIdle.findAll({
+          where: { category: { [Op.notIn]: ['RECON', 'EXPLORE'] } },
+          attributes: ['id', 'title', 'locationId', 'category', 'baseDifficulty', 'allowedRequirements'],
+        })
+      : missions;
     const context = await loadProgressionContext(String(characterId), allMissionsForChain);
     const modifiers = await WorldDirectorService.getCharacterOperationalModifiers(String(characterId), null);
     const districtStates = await WorldDistrictState.findAll();

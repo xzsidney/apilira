@@ -48,7 +48,7 @@ export function initDefinitionClan(sequelize: Sequelize) {
     },
     {
       sequelize,
-      tableName: 'DefinitionClan',
+      tableName: 'definition_clans',
       freezeTableName: true,
       timestamps: true,
     }

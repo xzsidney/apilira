@@ -33,7 +33,7 @@ export function initCreationPackage(sequelize: Sequelize) {
     },
     {
       sequelize,
-      tableName: 'CreationPackage',
+      tableName: 'creation_packages',
       freezeTableName: true,
       timestamps: true,
     }

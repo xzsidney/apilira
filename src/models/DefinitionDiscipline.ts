@@ -33,7 +33,7 @@ export function initDefinitionDiscipline(sequelize: Sequelize) {
     },
     {
       sequelize,
-      tableName: 'DefinitionDiscipline',
+      tableName: 'definition_disciplines',
       freezeTableName: true,
       timestamps: true,
     }

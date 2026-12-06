@@ -19,10 +19,11 @@ if (databaseUrl) {
       host: url.hostname,
       port: parseInt(url.port || "3306"),
       dialect: "mysql",
+      timezone: "+00:00",
       logging: false, // Desativa logs SQL no console (ative com console.log para debug)
       pool: {
-        max: 5,
-        min: 0,
+        max: 15,
+        min: 2,
         acquire: 30000,
         idle: 10000,
       },

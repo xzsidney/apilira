@@ -13,13 +13,13 @@ export function initCharacterVampireBackground(sequelize: Sequelize) {
       characterVampireId: {
         type: DataTypes.STRING(36),
         primaryKey: true,
-        references: { model: 'CharacterVampire', key: 'id' },
+        references: { model: 'character_vampires', key: 'id' },
         onDelete: 'CASCADE',
       },
       definitionBackgroundId: {
         type: DataTypes.STRING(36),
         primaryKey: true,
-        references: { model: 'DefinitionBackground', key: 'id' },
+        references: { model: 'definition_backgrounds', key: 'id' },
         onDelete: 'CASCADE',
       },
       value: {
@@ -34,7 +34,7 @@ export function initCharacterVampireBackground(sequelize: Sequelize) {
     },
     {
       sequelize,
-      tableName: 'CharacterVampireBackground',
+      tableName: 'character_vampire_backgrounds',
       freezeTableName: true,
       timestamps: false,
     }

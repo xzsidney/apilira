@@ -38,7 +38,7 @@ export function initDefinitionAttribute(sequelize: Sequelize) {
     },
     {
       sequelize,
-      tableName: 'DefinitionAttribute',
+      tableName: 'definition_attributes',
       freezeTableName: true,
       timestamps: true,
     }

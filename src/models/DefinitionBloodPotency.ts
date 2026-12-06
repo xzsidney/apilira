@@ -54,7 +54,7 @@ export function initDefinitionBloodPotency(sequelize: Sequelize) {
     },
     {
       sequelize,
-      tableName: 'DefinitionBloodPotency',
+      tableName: 'definition_blood_potencies',
       freezeTableName: true,
       timestamps: true,
     }

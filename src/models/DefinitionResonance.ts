@@ -38,7 +38,7 @@ export function initDefinitionResonance(sequelize: Sequelize) {
     },
     {
       sequelize,
-      tableName: 'DefinitionResonance',
+      tableName: 'definition_resonances',
       freezeTableName: true,
       timestamps: true,
     }

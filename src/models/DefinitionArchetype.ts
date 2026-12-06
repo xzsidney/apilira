@@ -33,7 +33,7 @@ export function initDefinitionArchetype(sequelize: Sequelize) {
     },
     {
       sequelize,
-      tableName: 'DefinitionArchetype',
+      tableName: 'definition_archetypes',
       freezeTableName: true,
       timestamps: true,
     }

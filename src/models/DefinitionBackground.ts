@@ -33,7 +33,7 @@ export function initDefinitionBackground(sequelize: Sequelize) {
     },
     {
       sequelize,
-      tableName: 'DefinitionBackground',
+      tableName: 'definition_backgrounds',
       freezeTableName: true,
       timestamps: true,
     }

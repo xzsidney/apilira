@@ -40,7 +40,7 @@ export function initUser(sequelize: Sequelize) {
     },
     {
       sequelize,
-      tableName: 'User',
+      tableName: 'users',
       freezeTableName: true,
       timestamps: true,
     }

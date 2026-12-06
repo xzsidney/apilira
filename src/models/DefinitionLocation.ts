@@ -54,7 +54,8 @@ export function initDefinitionLocation(sequelize: Sequelize) {
     },
     {
       sequelize,
-      tableName: 'DefinitionLocation',
+      tableName: 'definition_locations',
+      freezeTableName: true,
     }
   );
 }

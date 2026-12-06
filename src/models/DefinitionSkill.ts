@@ -38,7 +38,7 @@ export function initDefinitionSkill(sequelize: Sequelize) {
     },
     {
       sequelize,
-      tableName: 'DefinitionSkill',
+      tableName: 'definition_skills',
       freezeTableName: true,
       timestamps: true,
     }
