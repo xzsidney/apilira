@@ -274,6 +274,9 @@ export const getActiveMission = async (req: Request, res: Response) => {
               entityType: rawStep.entityType,
               buildingLabel: rawStep.buildingLabel,
               dialogueSnippet: rawStep.dialogueSnippet,
+              triggerCombatOn: rawStep.triggerCombatOn || 'NONE',
+              combatTriggered: stepTriggersCombat,
+              combatEnemiesJson: stepTriggersCombat ? rawStep.combatEnemiesJson || null : null,
             });
           } else {
             timelineSteps.push({

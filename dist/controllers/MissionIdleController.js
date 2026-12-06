@@ -250,6 +250,9 @@ const getActiveMission = async (req, res) => {
                             entityType: rawStep.entityType,
                             buildingLabel: rawStep.buildingLabel,
                             dialogueSnippet: rawStep.dialogueSnippet,
+                            triggerCombatOn: rawStep.triggerCombatOn || 'NONE',
+                            combatTriggered: stepTriggersCombat,
+                            combatEnemiesJson: stepTriggersCombat ? rawStep.combatEnemiesJson || null : null,
                         });
                     }
                     else {

@@ -477,14 +477,14 @@ async function main() {
       await DefinitionMissionIdleAction.create({
         missionId: testMission.id,
         stepOrder: 1,
-        name: 'Infiltração pelo Beco Lateral',
-        description: 'Você avança pelas sombras do beco para surpreender os vigias rivais.',
+        name: 'Emboscada Imediata no Beco Lateral',
+        description: 'Assim que você entra no beco, dois rivais cercam a passagem e iniciam o confronto!',
         attributeReq: 'Destreza',
         skillReq: 'Furtividade',
         difficulty: 5,
-        successText: 'Você se aproxima em silêncio, mas a dupla rival sente sua presença e saca as armas!',
-        failureText: 'Um latão metálico cai no chão — os dois rivais cercam o beco imediatamente!',
-        triggerCombatOn: 'ON_FAILURE',
+        successText: 'Você avista os dois rivais a tempo e entra na Arena Tática V5!',
+        failureText: 'Os dois rivais cercam o beco imediatamente — combate na Arena Tática V5!',
+        triggerCombatOn: 'ALWAYS',
         combatEnemiesJson: TEST_ENEMIES,
       });
 
