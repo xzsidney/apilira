@@ -49,7 +49,7 @@ DefinitionMissionIdle.init(
     userId: {
       type: DataTypes.STRING(36),
       allowNull: true,
-      references: { model: 'User', key: 'id' },
+      references: { model: 'users', key: 'id' },
     },
     locationId: {
       type: DataTypes.STRING(36),
