@@ -3,6 +3,12 @@ import sequelize from '../config/database';
 
 export type CombatTargetType = 'SINGLE_ENEMY' | 'ALL_ENEMIES' | 'SELF' | 'ALL_ALLIES';
 export type CombatDamageType = 'SUPERFICIAL' | 'AGGRAVATED' | 'WILLPOWER' | 'NONE';
+export type CombatDamageFormula = 'FIXED_1' | 'WEAPON_DAMAGE' | 'STAT_SCALING' | 'MARGIN_PLUS_BONUS';
+export type CombatEquipmentType =
+  | 'ARMA_FOGO'
+  | 'ARMA_BRANCA'
+  | 'ARMA_ARREMESSO'
+  | 'EXPLOSIVO';
 export type CombatStatusEffect =
   | 'CHARMED'
   | 'HASTE'
@@ -29,6 +35,8 @@ export interface DefinitionCombatSkillAttributes {
   rouseCost: number;
   damageType: CombatDamageType;
   baseDamageBonus: number;
+  requiredEquipmentType?: CombatEquipmentType | null;
+  damageFormula: CombatDamageFormula;
   atbShift: number;
   statusEffect?: CombatStatusEffect | null;
   statusDuration: number;
@@ -53,6 +61,8 @@ export interface DefinitionCombatSkillCreationAttributes
     | 'rouseCost'
     | 'damageType'
     | 'baseDamageBonus'
+    | 'requiredEquipmentType'
+    | 'damageFormula'
     | 'atbShift'
     | 'statusEffect'
     | 'statusDuration'
@@ -81,6 +91,8 @@ export class DefinitionCombatSkill
   declare rouseCost: number;
   declare damageType: CombatDamageType;
   declare baseDamageBonus: number;
+  declare requiredEquipmentType: CombatEquipmentType | null;
+  declare damageFormula: CombatDamageFormula;
   declare atbShift: number;
   declare statusEffect: CombatStatusEffect | null;
   declare statusDuration: number;
@@ -183,6 +195,17 @@ DefinitionCombatSkill.init(
       allowNull: false,
       defaultValue: 0,
       field: 'base_damage_bonus',
+    },
+    requiredEquipmentType: {
+      type: DataTypes.STRING(30),
+      allowNull: true,
+      field: 'required_equipment_type',
+    },
+    damageFormula: {
+      type: DataTypes.STRING(30),
+      allowNull: false,
+      defaultValue: 'MARGIN_PLUS_BONUS',
+      field: 'damage_formula',
     },
     atbShift: {
       type: DataTypes.INTEGER,

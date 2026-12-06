@@ -18,8 +18,34 @@ async function loadFullVampireForCombat(characterId) {
             { model: models_1.CharacterVampireAttribute, include: [{ model: models_1.DefinitionAttribute }] },
             { model: models_1.CharacterVampireSkill, include: [{ model: models_1.DefinitionSkill }] },
             { model: models_1.CharacterVampireDiscipline, include: [{ model: models_1.DefinitionDiscipline }] },
+            { model: models_1.CharacterVampireEquipment, include: [{ model: models_1.DefinitionEquipment }] },
         ],
     });
+}
+function parseEquipmentDamage(raw) {
+    if (!raw)
+        return 2;
+    const match = String(raw).match(/\d+/);
+    return match ? Math.max(1, Number(match[0])) : 2;
+}
+function extractEquippedGear(character) {
+    const weapons = {};
+    let armorLevel = 0;
+    for (const row of character.CharacterVampireEquipments || []) {
+        if (!row.equipped || !row.DefinitionEquipment)
+            continue;
+        const eq = row.DefinitionEquipment;
+        if (eq.type === 'ARMADURA') {
+            armorLevel = Math.max(armorLevel, Number(eq.armorLevel || 0));
+        }
+        else if (eq.type) {
+            const dmg = parseEquipmentDamage(eq.damage);
+            if (!weapons[eq.type] || dmg > weapons[eq.type].damage) {
+                weapons[eq.type] = { name: eq.name, damage: dmg };
+            }
+        }
+    }
+    return { weapons, armorLevel };
 }
 function extractSheetMaps(character) {
     const attributes = {};
@@ -55,7 +81,7 @@ async function ensureBasicSkillsUnlocked(characterId) {
     let nextSlot = 1;
     for (const basic of basicSkills) {
         if (!existingIds.has(basic.id)) {
-            const equipNow = !hasAnyEquipped && nextSlot <= 4;
+            const equipNow = !hasAnyEquipped && nextSlot <= 3;
             await models_1.CharacterCombatSkill.create({
                 characterVampireId: characterId,
                 combatSkillId: basic.id,
@@ -67,7 +93,8 @@ async function ensureBasicSkillsUnlocked(characterId) {
     if (!hasAnyEquipped && existing.length > 0) {
         const refreshed = await models_1.CharacterCombatSkill.findAll({
             where: { characterVampireId: characterId },
-            limit: 4,
+            order: [['createdAt', 'ASC']],
+            limit: 3,
         });
         for (let i = 0; i < refreshed.length; i++) {
             await refreshed[i].update({ isEquipped: true, slotOrder: i + 1 });
@@ -199,7 +226,7 @@ const unlockCombatSkill = async (req, res) => {
         const equippedCount = await models_1.CharacterCombatSkill.count({
             where: { characterVampireId: characterId, isEquipped: true },
         });
-        const autoEquip = equippedCount < 4;
+        const autoEquip = equippedCount < 3;
         const created = await models_1.CharacterCombatSkill.create({
             characterVampireId: characterId,
             combatSkillId,
@@ -224,8 +251,8 @@ const equipCombatDeck = async (req, res) => {
         if (!characterId || !Array.isArray(skillIds)) {
             return res.status(400).json({ error: 'characterId e skillIds[] são obrigatórios.' });
         }
-        if (skillIds.length === 0 || skillIds.length > 4) {
-            return res.status(400).json({ error: 'O deck deve conter entre 1 e 4 skills equipadas.' });
+        if (skillIds.length === 0 || skillIds.length > 3) {
+            return res.status(400).json({ error: 'O deck deve conter entre 1 e 3 skills equipadas (além do Ataque Básico fixo).' });
         }
         const uniqueIds = Array.from(new Set(skillIds.map(String)));
         const owned = await models_1.CharacterCombatSkill.findAll({
@@ -268,7 +295,7 @@ const startCombatSession = async (req, res) => {
         const equippedSkills = equippedRows
             .map((r) => r.skill)
             .filter(Boolean)
-            .slice(0, 4);
+            .slice(0, 3);
         let enemies = Array.isArray(enemiesOverride) ? enemiesOverride : [];
         if (enemies.length === 0 && contextType === 'AFK_MISSION' && contextRefId) {
             const activeMission = await models_1.CharacterActiveMission.findByPk(contextRefId);
@@ -297,9 +324,10 @@ const startCombatSession = async (req, res) => {
                     epithet: 'Batedor Gangrel',
                     clan: 'Gangrel',
                     species: 'VAMPIRE',
+                    level: 1,
                     tier: 'Neófito',
-                    attributes: { forca: 3, destreza: 3, vigor: 3, raciocinio: 2, determinacao: 2, manipulacao: 1 },
-                    abilities: { briga: 3, armasBrancas: 1, armasDeFogo: 1, furtividade: 2, esquiva: 2, lideranca: 1, subterfugio: 1, ocultismo: 1 },
+                    attributes: { forca: 2, destreza: 2, vigor: 2, raciocinio: 2, determinacao: 2, manipulacao: 1 },
+                    abilities: { briga: 2, armasBrancas: 1, armasDeFogo: 1, furtividade: 1, esquiva: 1, lideranca: 1, subterfugio: 1, ocultismo: 1 },
                 },
                 {
                     id: 'enemy-tremere-default',
@@ -307,13 +335,15 @@ const startCombatSession = async (req, res) => {
                     epithet: 'Feiticeiro Tremere',
                     clan: 'Tremere',
                     species: 'VAMPIRE',
+                    level: 1,
                     tier: 'Neófito',
-                    attributes: { forca: 2, destreza: 2, vigor: 2, raciocinio: 3, determinacao: 3, manipulacao: 2 },
-                    abilities: { briga: 1, armasBrancas: 1, armasDeFogo: 1, furtividade: 1, esquiva: 2, lideranca: 2, subterfugio: 2, ocultismo: 3 },
+                    attributes: { forca: 1, destreza: 2, vigor: 2, raciocinio: 2, determinacao: 2, manipulacao: 2 },
+                    abilities: { briga: 1, armasBrancas: 1, armasDeFogo: 1, furtividade: 1, esquiva: 1, lideranca: 1, subterfugio: 1, ocultismo: 2 },
                 },
             ];
         }
         const { attributes, skills, disciplines } = extractSheetMaps(character);
+        const { weapons: equippedWeapons, armorLevel } = extractEquippedGear(character);
         const clanName = character.DefinitionClan?.name || 'Brujah';
         const isTraining = contextType === 'TRAINING';
         const maxHp = Math.max(4, Number(character.healthMax || 4));
@@ -351,6 +381,8 @@ const startCombatSession = async (req, res) => {
                 attributes,
                 skills,
                 disciplines,
+                equippedWeapons,
+                armorLevel,
             },
             equippedSkills,
             enemies,
@@ -379,10 +411,26 @@ const finishCombatSession = async (req, res) => {
         if (!character) {
             return res.status(404).json({ error: 'Personagem não encontrado.' });
         }
-        // 1. Persistir estado real de Vitalidade, Força de Vontade e Fome
+        // 1. Persistir estado real de Vitalidade (convertendo HP da Arena 10+Vigor para caixas V5), Força de Vontade e Fome
         if (playerState && typeof playerState === 'object') {
-            const sup = Math.max(0, Math.min(character.healthMax, Number(playerState.superficialDamage ?? character.healthDamageSuperficial)));
-            const agg = Math.max(0, Math.min(character.healthMax, Number(playerState.aggravatedDamage ?? character.healthDamageAggravated)));
+            const maxBoxes = Math.max(4, Number(character.healthMax || 4));
+            let sup = Number(character.healthDamageSuperficial || 0);
+            let agg = Number(character.healthDamageAggravated || 0);
+            if (typeof playerState.arenaHpDamage === 'number' && typeof playerState.arenaMaxHp === 'number' && playerState.arenaMaxHp > 0) {
+                if (outcome === 'DEFEAT') {
+                    sup = maxBoxes;
+                    agg = 0;
+                }
+                else {
+                    const ratio = Math.max(0, Math.min(1, playerState.arenaHpDamage / playerState.arenaMaxHp));
+                    const convertedBoxes = Math.min(maxBoxes, Math.floor(ratio * maxBoxes));
+                    sup = Math.min(maxBoxes - agg, convertedBoxes);
+                }
+            }
+            else {
+                sup = Math.max(0, Math.min(maxBoxes, Number(playerState.superficialDamage ?? sup)));
+                agg = Math.max(0, Math.min(maxBoxes, Number(playerState.aggravatedDamage ?? agg)));
+            }
             const wp = Math.max(0, Math.min(character.willpowerMax, Number(playerState.willpowerDamage ?? character.willpowerDamageSuperficial)));
             const hunger = Math.max(0, Math.min(5, Number(playerState.hunger ?? character.hunger)));
             character.healthDamageSuperficial = sup;

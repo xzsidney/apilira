@@ -102,6 +102,17 @@ DefinitionCombatSkill.init({
         defaultValue: 0,
         field: 'base_damage_bonus',
     },
+    requiredEquipmentType: {
+        type: sequelize_1.DataTypes.STRING(30),
+        allowNull: true,
+        field: 'required_equipment_type',
+    },
+    damageFormula: {
+        type: sequelize_1.DataTypes.STRING(30),
+        allowNull: false,
+        defaultValue: 'MARGIN_PLUS_BONUS',
+        field: 'damage_formula',
+    },
     atbShift: {
         type: sequelize_1.DataTypes.INTEGER,
         allowNull: false,

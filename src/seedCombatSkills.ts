@@ -35,8 +35,8 @@ const COMBAT_SKILLS_SEED = [
   },
   {
     slug: 'lamina_oculta',
-    name: 'Lâmina Oculta',
-    description: 'Corte preciso com arma branca. Causa Dano Superficial (Margem + 2) sem custo de Sangue.',
+    name: 'Golpe com Lâmina',
+    description: 'Requer Arma Branca equipada. Ataque preciso que causa o dano da arma branca + margem de acertos.',
     iconKey: 'swords',
     disciplineSlug: null,
     minDisciplineLevel: 0,
@@ -46,10 +46,12 @@ const COMBAT_SKILLS_SEED = [
     attributeSlug: 'Destreza',
     skillSlug: 'Armas Brancas',
     targetType: 'SINGLE_ENEMY' as const,
-    cooldownTurns: 0,
+    cooldownTurns: 1,
     rouseCost: 0,
     damageType: 'SUPERFICIAL' as const,
-    baseDamageBonus: 2,
+    baseDamageBonus: 1,
+    requiredEquipmentType: 'ARMA_BRANCA' as const,
+    damageFormula: 'WEAPON_DAMAGE' as const,
     atbShift: 0,
     statusEffect: null,
     statusDuration: 0,
@@ -58,8 +60,8 @@ const COMBAT_SKILLS_SEED = [
   },
   {
     slug: 'disparo_tatico',
-    name: 'Disparo Tático',
-    description: 'Tiro de contenção à distância. Causa Dano Superficial (Margem + 2) e atrasa 15% da ATB do alvo.',
+    name: 'Atirar com Arma de Fogo',
+    description: 'Requer Arma de Fogo equipada. Disparo preciso (Destreza + Armas de Fogo) usando o dano real da arma equipada.',
     iconKey: 'zap',
     disciplineSlug: null,
     minDisciplineLevel: 0,
@@ -69,10 +71,12 @@ const COMBAT_SKILLS_SEED = [
     attributeSlug: 'Destreza',
     skillSlug: 'Armas de Fogo',
     targetType: 'SINGLE_ENEMY' as const,
-    cooldownTurns: 1,
+    cooldownTurns: 2,
     rouseCost: 0,
     damageType: 'SUPERFICIAL' as const,
-    baseDamageBonus: 2,
+    baseDamageBonus: 1,
+    requiredEquipmentType: 'ARMA_FOGO' as const,
+    damageFormula: 'WEAPON_DAMAGE' as const,
     atbShift: -15,
     statusEffect: null,
     statusDuration: 0,
@@ -374,6 +378,14 @@ async function main() {
 
     // 2. Adicionar colunas aditivas em DefinitionMissionIdleAction e definition_story_choices
     await runAdditiveColumn(
+      `ALTER TABLE definition_combat_skills ADD COLUMN required_equipment_type VARCHAR(30) NULL`,
+      'definition_combat_skills.required_equipment_type'
+    );
+    await runAdditiveColumn(
+      `ALTER TABLE definition_combat_skills ADD COLUMN damage_formula VARCHAR(30) NOT NULL DEFAULT 'MARGIN_PLUS_BONUS'`,
+      'definition_combat_skills.damage_formula'
+    );
+    await runAdditiveColumn(
       `ALTER TABLE DefinitionMissionIdleAction ADD COLUMN trigger_combat_on ENUM('NONE','ALWAYS','ON_FAILURE') NOT NULL DEFAULT 'NONE'`,
       'DefinitionMissionIdleAction.trigger_combat_on'
     );
@@ -444,9 +456,10 @@ async function main() {
           epithet: 'Batedor Gangrel',
           clan: 'Gangrel',
           species: 'VAMPIRE',
+          level: 1,
           tier: 'Neófito',
-          attributes: { forca: 3, destreza: 3, vigor: 3, raciocinio: 2, determinacao: 2, manipulacao: 1 },
-          abilities: { briga: 3, armasBrancas: 1, armasDeFogo: 1, furtividade: 2, esquiva: 2, lideranca: 1, subterfugio: 1, ocultismo: 1 },
+          attributes: { forca: 2, destreza: 2, vigor: 2, raciocinio: 2, determinacao: 2, manipulacao: 1 },
+          abilities: { briga: 2, armasBrancas: 1, armasDeFogo: 1, furtividade: 1, esquiva: 1, lideranca: 1, subterfugio: 1, ocultismo: 1 },
         },
         {
           id: 'enemy-tremere-acolyte',
@@ -454,9 +467,10 @@ async function main() {
           epithet: 'Feiticeiro Tremere',
           clan: 'Tremere',
           species: 'VAMPIRE',
+          level: 1,
           tier: 'Neófito',
-          attributes: { forca: 2, destreza: 2, vigor: 2, raciocinio: 3, determinacao: 3, manipulacao: 2 },
-          abilities: { briga: 1, armasBrancas: 1, armasDeFogo: 1, furtividade: 1, esquiva: 2, lideranca: 2, subterfugio: 2, ocultismo: 3 },
+          attributes: { forca: 1, destreza: 2, vigor: 2, raciocinio: 2, determinacao: 2, manipulacao: 2 },
+          abilities: { briga: 1, armasBrancas: 1, armasDeFogo: 1, furtividade: 1, esquiva: 1, lideranca: 1, subterfugio: 1, ocultismo: 2 },
         },
       ];
 
