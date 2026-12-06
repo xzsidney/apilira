@@ -1,0 +1,13 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = require("express");
+const authMiddleware_1 = require("../middlewares/authMiddleware");
+const CombatController_1 = require("../controllers/CombatController");
+const router = (0, express_1.Router)();
+router.use(authMiddleware_1.authMiddleware);
+router.get('/skills/:characterId', CombatController_1.getCharacterCombatSkills);
+router.post('/skills/unlock', CombatController_1.unlockCombatSkill);
+router.post('/skills/equip', CombatController_1.equipCombatDeck);
+router.post('/start', CombatController_1.startCombatSession);
+router.post('/finish', CombatController_1.finishCombatSession);
+exports.default = router;

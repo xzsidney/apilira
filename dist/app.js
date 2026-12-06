@@ -52,6 +52,7 @@ const gmRoutes_1 = __importDefault(require("./routes/gmRoutes"));
 const nightCycleRoutes_1 = __importDefault(require("./routes/nightCycleRoutes"));
 const familyRoutes_1 = __importDefault(require("./routes/familyRoutes"));
 const worldRoutes_1 = __importDefault(require("./routes/worldRoutes"));
+const combatRoutes_1 = __importDefault(require("./routes/combatRoutes"));
 // API Routes
 app.use("/api/auth", authRoutes_1.default);
 app.use("/api/gm", gmRoutes_1.default);
@@ -76,6 +77,7 @@ app.use("/api/missions-idle", missionIdleRoutes_1.default);
 app.use("/api/story", storyRoutes_1.default);
 app.use("/api/night-cycle", nightCycleRoutes_1.default);
 app.use("/api/world", worldRoutes_1.default);
+app.use("/api/combat", combatRoutes_1.default);
 // Base routes
 app.get("/", (req, res) => {
     res.json({

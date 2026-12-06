@@ -80,6 +80,9 @@ import WorldNewsFeed from './WorldNewsFeed';
 import WorldDirectorRule from './WorldDirectorRule';
 import CharacterStatusTag from './CharacterStatusTag';
 import DefinitionAction from './DefinitionAction';
+import DefinitionCombatSkill from './DefinitionCombatSkill';
+import CharacterCombatSkill from './CharacterCombatSkill';
+import CharacterCombatSession from './CharacterCombatSession';
 
 // Initialize models
 initUser(sequelize);
@@ -350,6 +353,15 @@ CharacterStatusTag.belongsTo(CharacterVampire, { as: 'character', foreignKey: 'c
 CharacterStatusTag.belongsTo(DefinitionLocation, { as: 'district', foreignKey: 'districtId', constraints: false });
 CharacterStatusTag.belongsTo(WorldNewsFeed, { as: 'sourceNews', foreignKey: 'sourceNewsId', constraints: false });
 
+// --- Combat Skills & Arena Sessions ---
+CharacterVampire.hasMany(CharacterCombatSkill, { as: 'combatSkills', foreignKey: 'characterVampireId' });
+CharacterCombatSkill.belongsTo(CharacterVampire, { foreignKey: 'characterVampireId' });
+DefinitionCombatSkill.hasMany(CharacterCombatSkill, { foreignKey: 'combatSkillId' });
+CharacterCombatSkill.belongsTo(DefinitionCombatSkill, { as: 'skill', foreignKey: 'combatSkillId' });
+
+CharacterVampire.hasMany(CharacterCombatSession, { as: 'combatSessions', foreignKey: 'characterVampireId' });
+CharacterCombatSession.belongsTo(CharacterVampire, { foreignKey: 'characterVampireId' });
+
 // Export
 export { 
   sequelize, 
@@ -431,6 +443,9 @@ export {
   WorldNewsFeed,
   WorldDirectorRule,
   CharacterStatusTag,
-  DefinitionAction
+  DefinitionAction,
+  DefinitionCombatSkill,
+  CharacterCombatSkill,
+  CharacterCombatSession
 };
 

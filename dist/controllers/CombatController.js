@@ -1,0 +1,457 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.finishCombatSession = exports.startCombatSession = exports.equipCombatDeck = exports.unlockCombatSkill = exports.getCharacterCombatSkills = void 0;
+const sequelize_1 = require("sequelize");
+const models_1 = require("../models");
+const CharacterService_1 = require("../services/CharacterService");
+function normalizeKey(value) {
+    return String(value || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+}
+async function loadFullVampireForCombat(characterId) {
+    return models_1.CharacterVampire.findByPk(characterId, {
+        include: [
+            { model: models_1.DefinitionClan },
+            { model: models_1.CharacterVampireAttribute, include: [{ model: models_1.DefinitionAttribute }] },
+            { model: models_1.CharacterVampireSkill, include: [{ model: models_1.DefinitionSkill }] },
+            { model: models_1.CharacterVampireDiscipline, include: [{ model: models_1.DefinitionDiscipline }] },
+        ],
+    });
+}
+function extractSheetMaps(character) {
+    const attributes = {};
+    for (const row of character.CharacterVampireAttributes || []) {
+        const name = row.DefinitionAttribute?.name;
+        if (name)
+            attributes[normalizeKey(name)] = Number(row.value || 1);
+    }
+    const skills = {};
+    for (const row of character.CharacterVampireSkills || []) {
+        const name = row.DefinitionSkill?.name;
+        if (name)
+            skills[normalizeKey(name)] = Number(row.value || 0);
+    }
+    const disciplines = {};
+    for (const row of character.CharacterVampireDisciplines || []) {
+        const name = row.DefinitionDiscipline?.name;
+        if (name)
+            disciplines[normalizeKey(name)] = Number(row.value || 0);
+    }
+    return { attributes, skills, disciplines };
+}
+async function ensureBasicSkillsUnlocked(characterId) {
+    const basicSkills = await models_1.DefinitionCombatSkill.findAll({
+        where: { isBasic: true },
+        order: [['createdAt', 'ASC']],
+    });
+    const existing = await models_1.CharacterCombatSkill.findAll({
+        where: { characterVampireId: characterId },
+    });
+    const existingIds = new Set(existing.map((e) => e.combatSkillId));
+    let hasAnyEquipped = existing.some((e) => e.isEquipped);
+    let nextSlot = 1;
+    for (const basic of basicSkills) {
+        if (!existingIds.has(basic.id)) {
+            const equipNow = !hasAnyEquipped && nextSlot <= 4;
+            await models_1.CharacterCombatSkill.create({
+                characterVampireId: characterId,
+                combatSkillId: basic.id,
+                isEquipped: equipNow,
+                slotOrder: equipNow ? nextSlot++ : null,
+            });
+        }
+    }
+    if (!hasAnyEquipped && existing.length > 0) {
+        const refreshed = await models_1.CharacterCombatSkill.findAll({
+            where: { characterVampireId: characterId },
+            limit: 4,
+        });
+        for (let i = 0; i < refreshed.length; i++) {
+            await refreshed[i].update({ isEquipped: true, slotOrder: i + 1 });
+        }
+    }
+}
+const getCharacterCombatSkills = async (req, res) => {
+    try {
+        const { characterId } = req.params;
+        const character = await loadFullVampireForCombat(characterId);
+        if (!character) {
+            return res.status(404).json({ error: 'Personagem não encontrado.' });
+        }
+        await ensureBasicSkillsUnlocked(characterId);
+        const [catalog, ownedRows] = await Promise.all([
+            models_1.DefinitionCombatSkill.findAll({
+                order: [
+                    ['isBasic', 'DESC'],
+                    ['minDisciplineLevel', 'ASC'],
+                    ['unlockCostXp', 'ASC'],
+                    ['name', 'ASC'],
+                ],
+            }),
+            models_1.CharacterCombatSkill.findAll({
+                where: { characterVampireId: characterId },
+                include: [{ model: models_1.DefinitionCombatSkill, as: 'skill' }],
+                order: [['slotOrder', 'ASC']],
+            }),
+        ]);
+        const { attributes, disciplines } = extractSheetMaps(character);
+        const ownedMap = new Map(ownedRows.map((r) => [r.combatSkillId, r]));
+        const experienceAvailable = Math.max(0, Number(character.experienceTotal || 0) - Number(character.experienceSpent || 0));
+        const enrichedCatalog = catalog.map((skill) => {
+            const owned = ownedMap.get(skill.id);
+            const reqDiscLevel = Number(skill.minDisciplineLevel || 0);
+            const reqAttrLevel = Number(skill.minAttributeLevel || 0);
+            const currentDisc = skill.disciplineSlug
+                ? disciplines[normalizeKey(skill.disciplineSlug)] || 0
+                : 0;
+            const currentAttr = skill.minAttributeSlug
+                ? attributes[normalizeKey(skill.minAttributeSlug)] || 1
+                : 0;
+            const missingReasons = [];
+            if (skill.disciplineSlug && reqDiscLevel > 0 && currentDisc < reqDiscLevel) {
+                missingReasons.push(`Requer ${skill.disciplineSlug} ${reqDiscLevel} (atual: ${currentDisc})`);
+            }
+            if (skill.minAttributeSlug && reqAttrLevel > 0 && currentAttr < reqAttrLevel) {
+                missingReasons.push(`Requer ${skill.minAttributeSlug} ${reqAttrLevel} (atual: ${currentAttr})`);
+            }
+            return {
+                ...skill.toJSON(),
+                isUnlocked: Boolean(owned),
+                isEquipped: Boolean(owned?.isEquipped),
+                slotOrder: owned?.slotOrder ?? null,
+                meetsRequirements: missingReasons.length === 0,
+                missingReason: missingReasons.join(' · ') || null,
+                canAffordXp: experienceAvailable >= Number(skill.unlockCostXp || 0),
+            };
+        });
+        const equippedDeck = enrichedCatalog
+            .filter((s) => s.isEquipped)
+            .sort((a, b) => (a.slotOrder ?? 99) - (b.slotOrder ?? 99));
+        return res.status(200).json({
+            character: {
+                id: character.id,
+                name: character.name,
+                experienceTotal: character.experienceTotal,
+                experienceSpent: character.experienceSpent,
+                experienceAvailable,
+            },
+            catalog: enrichedCatalog,
+            equippedDeck,
+        });
+    }
+    catch (error) {
+        console.error('Error fetching combat skills:', error);
+        return res.status(500).json({ error: 'Erro interno ao carregar skills de combate.' });
+    }
+};
+exports.getCharacterCombatSkills = getCharacterCombatSkills;
+const unlockCombatSkill = async (req, res) => {
+    try {
+        const { characterId, combatSkillId } = req.body;
+        if (!characterId || !combatSkillId) {
+            return res.status(400).json({ error: 'characterId e combatSkillId são obrigatórios.' });
+        }
+        const [character, skill] = await Promise.all([
+            loadFullVampireForCombat(characterId),
+            models_1.DefinitionCombatSkill.findByPk(combatSkillId),
+        ]);
+        if (!character)
+            return res.status(404).json({ error: 'Personagem não encontrado.' });
+        if (!skill)
+            return res.status(404).json({ error: 'Skill de combate não encontrada.' });
+        const existing = await models_1.CharacterCombatSkill.findOne({
+            where: { characterVampireId: characterId, combatSkillId },
+        });
+        if (existing) {
+            return res.status(400).json({ error: 'Skill já desbloqueada.' });
+        }
+        const { attributes, disciplines } = extractSheetMaps(character);
+        if (skill.disciplineSlug && skill.minDisciplineLevel > 0) {
+            const currentDisc = disciplines[normalizeKey(skill.disciplineSlug)] || 0;
+            if (currentDisc < skill.minDisciplineLevel) {
+                return res.status(403).json({
+                    error: `Requer ${skill.disciplineSlug} nível ${skill.minDisciplineLevel} na ficha.`,
+                });
+            }
+        }
+        if (skill.minAttributeSlug && skill.minAttributeLevel > 0) {
+            const currentAttr = attributes[normalizeKey(skill.minAttributeSlug)] || 1;
+            if (currentAttr < skill.minAttributeLevel) {
+                return res.status(403).json({
+                    error: `Requer ${skill.minAttributeSlug} nível ${skill.minAttributeLevel} na ficha.`,
+                });
+            }
+        }
+        const xpAvailable = Number(character.experienceTotal || 0) - Number(character.experienceSpent || 0);
+        const cost = Number(skill.unlockCostXp || 0);
+        if (xpAvailable < cost) {
+            return res.status(403).json({
+                error: `XP insuficiente. Necessário ${cost} XP (disponível: ${xpAvailable} XP).`,
+            });
+        }
+        if (cost > 0) {
+            character.experienceSpent = Number(character.experienceSpent || 0) + cost;
+            await character.save();
+        }
+        const equippedCount = await models_1.CharacterCombatSkill.count({
+            where: { characterVampireId: characterId, isEquipped: true },
+        });
+        const autoEquip = equippedCount < 4;
+        const created = await models_1.CharacterCombatSkill.create({
+            characterVampireId: characterId,
+            combatSkillId,
+            isEquipped: autoEquip,
+            slotOrder: autoEquip ? equippedCount + 1 : null,
+        });
+        return res.status(201).json({
+            success: true,
+            unlockedSkill: created,
+            experienceAvailable: Number(character.experienceTotal || 0) - Number(character.experienceSpent || 0),
+        });
+    }
+    catch (error) {
+        console.error('Error unlocking combat skill:', error);
+        return res.status(500).json({ error: 'Erro ao desbloquear skill de combate.' });
+    }
+};
+exports.unlockCombatSkill = unlockCombatSkill;
+const equipCombatDeck = async (req, res) => {
+    try {
+        const { characterId, skillIds } = req.body;
+        if (!characterId || !Array.isArray(skillIds)) {
+            return res.status(400).json({ error: 'characterId e skillIds[] são obrigatórios.' });
+        }
+        if (skillIds.length === 0 || skillIds.length > 4) {
+            return res.status(400).json({ error: 'O deck deve conter entre 1 e 4 skills equipadas.' });
+        }
+        const uniqueIds = Array.from(new Set(skillIds.map(String)));
+        const owned = await models_1.CharacterCombatSkill.findAll({
+            where: {
+                characterVampireId: characterId,
+                combatSkillId: { [sequelize_1.Op.in]: uniqueIds },
+            },
+        });
+        if (owned.length !== uniqueIds.length) {
+            return res.status(403).json({ error: 'Uma ou mais skills selecionadas ainda não foram compradas.' });
+        }
+        await models_1.CharacterCombatSkill.update({ isEquipped: false, slotOrder: null }, { where: { characterVampireId: characterId } });
+        for (let i = 0; i < uniqueIds.length; i++) {
+            await models_1.CharacterCombatSkill.update({ isEquipped: true, slotOrder: i + 1 }, { where: { characterVampireId: characterId, combatSkillId: uniqueIds[i] } });
+        }
+        return res.status(200).json({ success: true, equippedSkillIds: uniqueIds });
+    }
+    catch (error) {
+        console.error('Error equipping combat deck:', error);
+        return res.status(500).json({ error: 'Erro ao salvar deck de combate.' });
+    }
+};
+exports.equipCombatDeck = equipCombatDeck;
+const startCombatSession = async (req, res) => {
+    try {
+        const { characterId, contextType = 'AFK_MISSION', contextRefId = null, enemiesOverride = null, } = req.body;
+        if (!characterId) {
+            return res.status(400).json({ error: 'characterId é obrigatório.' });
+        }
+        const character = await loadFullVampireForCombat(characterId);
+        if (!character) {
+            return res.status(404).json({ error: 'Personagem não encontrado.' });
+        }
+        await ensureBasicSkillsUnlocked(characterId);
+        const equippedRows = await models_1.CharacterCombatSkill.findAll({
+            where: { characterVampireId: characterId, isEquipped: true },
+            include: [{ model: models_1.DefinitionCombatSkill, as: 'skill' }],
+            order: [['slotOrder', 'ASC']],
+        });
+        const equippedSkills = equippedRows
+            .map((r) => r.skill)
+            .filter(Boolean)
+            .slice(0, 4);
+        let enemies = Array.isArray(enemiesOverride) ? enemiesOverride : [];
+        if (enemies.length === 0 && contextType === 'AFK_MISSION' && contextRefId) {
+            const activeMission = await models_1.CharacterActiveMission.findByPk(contextRefId);
+            if (activeMission) {
+                const actions = await models_1.DefinitionMissionIdleAction.findAll({
+                    where: { missionId: activeMission.definitionMissionIdleId },
+                    order: [['stepOrder', 'ASC']],
+                });
+                const combatAction = actions.find((a) => Array.isArray(a.combatEnemiesJson) && a.combatEnemiesJson.length > 0);
+                if (combatAction) {
+                    enemies = combatAction.combatEnemiesJson;
+                }
+            }
+        }
+        else if (enemies.length === 0 && contextType === 'CHRONICLE_NODE' && contextRefId) {
+            const choice = await models_1.DefinitionStoryChoice.findByPk(contextRefId);
+            if (choice && Array.isArray(choice.combatEnemiesJson)) {
+                enemies = choice.combatEnemiesJson;
+            }
+        }
+        if (enemies.length === 0) {
+            enemies = [
+                {
+                    id: 'enemy-gangrel-default',
+                    name: 'Vetor, o Bruto',
+                    epithet: 'Batedor Gangrel',
+                    clan: 'Gangrel',
+                    species: 'VAMPIRE',
+                    tier: 'Neófito',
+                    attributes: { forca: 3, destreza: 3, vigor: 3, raciocinio: 2, determinacao: 2, manipulacao: 1 },
+                    abilities: { briga: 3, armasBrancas: 1, armasDeFogo: 1, furtividade: 2, esquiva: 2, lideranca: 1, subterfugio: 1, ocultismo: 1 },
+                },
+                {
+                    id: 'enemy-tremere-default',
+                    name: 'Soren, o Acólito',
+                    epithet: 'Feiticeiro Tremere',
+                    clan: 'Tremere',
+                    species: 'VAMPIRE',
+                    tier: 'Neófito',
+                    attributes: { forca: 2, destreza: 2, vigor: 2, raciocinio: 3, determinacao: 3, manipulacao: 2 },
+                    abilities: { briga: 1, armasBrancas: 1, armasDeFogo: 1, furtividade: 1, esquiva: 2, lideranca: 2, subterfugio: 2, ocultismo: 3 },
+                },
+            ];
+        }
+        const { attributes, skills, disciplines } = extractSheetMaps(character);
+        const clanName = character.DefinitionClan?.name || 'Brujah';
+        const session = await models_1.CharacterCombatSession.create({
+            characterVampireId: characterId,
+            contextType,
+            contextRefId,
+            enemiesJson: enemies,
+            status: 'ACTIVE',
+        });
+        return res.status(201).json({
+            combatSessionId: session.id,
+            contextType,
+            contextRefId,
+            player: {
+                id: character.id,
+                name: character.name,
+                clan: clanName,
+                generation: character.generation,
+                avatarUrl: character.avatarUrl,
+                hunger: character.hunger,
+                healthMax: character.healthMax,
+                healthDamageSuperficial: character.healthDamageSuperficial,
+                healthDamageAggravated: character.healthDamageAggravated,
+                willpowerMax: character.willpowerMax,
+                willpowerDamageSuperficial: character.willpowerDamageSuperficial,
+                attributes,
+                skills,
+                disciplines,
+            },
+            equippedSkills,
+            enemies,
+        });
+    }
+    catch (error) {
+        console.error('Error starting combat session:', error);
+        return res.status(500).json({ error: 'Erro ao iniciar sessão de combate.' });
+    }
+};
+exports.startCombatSession = startCombatSession;
+const finishCombatSession = async (req, res) => {
+    try {
+        const { combatSessionId, outcome, playerState, defeatedEnemyIds = [], combatLogSummary = [], } = req.body;
+        if (!combatSessionId || !['VICTORY', 'DEFEAT'].includes(outcome)) {
+            return res.status(400).json({ error: 'combatSessionId e outcome (VICTORY/DEFEAT) são obrigatórios.' });
+        }
+        const session = await models_1.CharacterCombatSession.findByPk(combatSessionId);
+        if (!session) {
+            return res.status(404).json({ error: 'Sessão de combate não encontrada.' });
+        }
+        if (session.status !== 'ACTIVE') {
+            return res.status(409).json({ error: 'Esta sessão de combate já foi finalizada.' });
+        }
+        const character = await models_1.CharacterVampire.findByPk(session.characterVampireId);
+        if (!character) {
+            return res.status(404).json({ error: 'Personagem não encontrado.' });
+        }
+        // 1. Persistir estado real de Vitalidade, Força de Vontade e Fome
+        if (playerState && typeof playerState === 'object') {
+            const sup = Math.max(0, Math.min(character.healthMax, Number(playerState.superficialDamage ?? character.healthDamageSuperficial)));
+            const agg = Math.max(0, Math.min(character.healthMax, Number(playerState.aggravatedDamage ?? character.healthDamageAggravated)));
+            const wp = Math.max(0, Math.min(character.willpowerMax, Number(playerState.willpowerDamage ?? character.willpowerDamageSuperficial)));
+            const hunger = Math.max(0, Math.min(5, Number(playerState.hunger ?? character.hunger)));
+            character.healthDamageSuperficial = sup;
+            character.healthDamageAggravated = agg;
+            character.willpowerDamageSuperficial = wp;
+            character.hunger = hunger;
+            await character.save();
+        }
+        // 2. Soft-Death de NPCs reais derrotados (se não protegidos)
+        const softKilledNpcs = [];
+        if (outcome === 'VICTORY' && Array.isArray(defeatedEnemyIds) && defeatedEnemyIds.length > 0) {
+            const npcTargets = await models_1.CharacterVampire.findAll({
+                where: {
+                    id: { [sequelize_1.Op.in]: defeatedEnemyIds.map(String) },
+                    isNpc: true,
+                    isProtected: false,
+                    status: { [sequelize_1.Op.ne]: 'DEAD' },
+                },
+            });
+            for (const npc of npcTargets) {
+                npc.status = 'DEAD';
+                npc.killedByCharacterId = character.id;
+                npc.diedAt = new Date();
+                npc.deathCause = `Derrotado em combate tático por ${character.name}`;
+                await npc.save();
+                softKilledNpcs.push(npc.name);
+            }
+        }
+        // 3. Atualizar Missão AFK associada (se houver)
+        if (session.contextType === 'AFK_MISSION' && session.contextRefId) {
+            const activeMission = await models_1.CharacterActiveMission.findByPk(session.contextRefId);
+            if (activeMission && activeMission.reportJson) {
+                try {
+                    const report = JSON.parse(activeMission.reportJson);
+                    report.combatResolved = true;
+                    report.combatOutcome = outcome;
+                    if (outcome === 'DEFEAT') {
+                        report.isSuccess = false;
+                    }
+                    activeMission.reportJson = JSON.stringify(report);
+                    await activeMission.save();
+                }
+                catch {
+                    // ignore parse errors
+                }
+            }
+        }
+        session.status = outcome;
+        session.resultJson = {
+            outcome,
+            playerState,
+            defeatedEnemyIds,
+            softKilledNpcs,
+            combatLogSummary: Array.isArray(combatLogSummary) ? combatLogSummary.slice(0, 20) : [],
+        };
+        await session.save();
+        await CharacterService_1.CharacterService.logActivity(character.id, 'COMBAT_ARENA', session.id, {
+            outcome,
+            contextType: session.contextType,
+            contextRefId: session.contextRefId,
+            softKilledNpcs,
+        });
+        return res.status(200).json({
+            success: true,
+            outcome,
+            softKilledNpcs,
+            characterVitals: {
+                healthMax: character.healthMax,
+                healthDamageSuperficial: character.healthDamageSuperficial,
+                healthDamageAggravated: character.healthDamageAggravated,
+                willpowerMax: character.willpowerMax,
+                willpowerDamageSuperficial: character.willpowerDamageSuperficial,
+                hunger: character.hunger,
+            },
+        });
+    }
+    catch (error) {
+        console.error('Error finishing combat session:', error);
+        return res.status(500).json({ error: 'Erro ao finalizar sessão de combate.' });
+    }
+};
+exports.finishCombatSession = finishCombatSession;

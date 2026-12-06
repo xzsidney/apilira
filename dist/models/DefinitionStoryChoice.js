@@ -64,6 +64,17 @@ DefinitionStoryChoice.init({
         allowNull: true,
         field: 'director_outcome_tag',
     },
+    triggerCombatOn: {
+        type: sequelize_1.DataTypes.ENUM('NONE', 'ALWAYS', 'ON_FAILURE'),
+        allowNull: false,
+        defaultValue: 'NONE',
+        field: 'trigger_combat_on',
+    },
+    combatEnemiesJson: {
+        type: sequelize_1.DataTypes.JSON,
+        allowNull: true,
+        field: 'combat_enemies_json',
+    },
 }, {
     sequelize: database_1.default,
     modelName: 'DefinitionStoryChoice',

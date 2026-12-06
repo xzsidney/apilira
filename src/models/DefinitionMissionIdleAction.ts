@@ -11,6 +11,8 @@ export class DefinitionMissionIdleAction extends Model {
   declare skillReq: string | null;
   declare successText: string;
   declare failureText: string;
+  declare triggerCombatOn: 'NONE' | 'ALWAYS' | 'ON_FAILURE';
+  declare combatEnemiesJson: any | null;
 }
 
 export function initDefinitionMissionIdleAction(sequelize: Sequelize) {
@@ -57,6 +59,17 @@ export function initDefinitionMissionIdleAction(sequelize: Sequelize) {
       failureText: {
         type: DataTypes.TEXT,
         allowNull: false,
+      },
+      triggerCombatOn: {
+        type: DataTypes.ENUM('NONE', 'ALWAYS', 'ON_FAILURE'),
+        allowNull: false,
+        defaultValue: 'NONE',
+        field: 'trigger_combat_on',
+      },
+      combatEnemiesJson: {
+        type: DataTypes.JSON,
+        allowNull: true,
+        field: 'combat_enemies_json',
       },
     },
     {

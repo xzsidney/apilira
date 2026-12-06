@@ -218,6 +218,8 @@ const getActiveMission = async (req, res) => {
                     const rawStep = fullReport.steps[i];
                     const stepEndTime = new Date(startedAt.getTime() + (i + 1) * stepDurationMs);
                     const stepStartTime = new Date(startedAt.getTime() + i * stepDurationMs);
+                    const stepTriggersCombat = rawStep.triggerCombatOn === 'ALWAYS' ||
+                        (rawStep.triggerCombatOn === 'ON_FAILURE' && !rawStep.passed);
                     if (now >= stepEndTime || isExpired) {
                         completedCount++;
                         timelineSteps.push({
@@ -233,6 +235,9 @@ const getActiveMission = async (req, res) => {
                             buildingLabel: rawStep.buildingLabel,
                             dialogueSnippet: rawStep.dialogueSnippet,
                             outcomeBadge: rawStep.outcomeBadge,
+                            triggerCombatOn: rawStep.triggerCombatOn || 'NONE',
+                            combatTriggered: stepTriggersCombat,
+                            combatEnemiesJson: stepTriggersCombat ? rawStep.combatEnemiesJson || null : null,
                         });
                     }
                     else if (now >= stepStartTime) {
@@ -267,8 +272,13 @@ const getActiveMission = async (req, res) => {
                 };
                 responseMission.currentStage = isExpired ? totalSteps : completedCount;
                 responseMission.totalStages = totalSteps;
+                const combatStep = timelineSteps.find((s) => s.combatTriggered);
+                responseMission.pendingCombat = Boolean(combatStep && !fullReport.combatResolved);
+                responseMission.combatResolved = Boolean(fullReport.combatResolved);
+                responseMission.combatOutcome = fullReport.combatOutcome || null;
+                responseMission.combatEnemies = combatStep?.combatEnemiesJson || null;
                 if (isExpired) {
-                    responseMission.readyToResolve = true;
+                    responseMission.readyToResolve = !responseMission.pendingCombat;
                 }
             }
         }
@@ -458,6 +468,8 @@ const startMission = async (req, res) => {
                 entityType: inferred.entityType,
                 buildingLabel: inferred.buildingLabel,
                 dialogueSnippet: inferred.dialogueSnippet,
+                triggerCombatOn: action.triggerCombatOn || 'NONE',
+                combatEnemiesJson: action.combatEnemiesJson || null,
             };
             report.steps.push(stepLog);
             if (successes === 0) {

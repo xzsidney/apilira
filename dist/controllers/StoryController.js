@@ -476,6 +476,8 @@ const processChoice = async (req, res) => {
         }
         // Buscar personagem atualizado
         const updatedCharacter = await models_1.CharacterVampire.findByPk(characterId);
+        const triggerCombat = choice.triggerCombatOn === 'ALWAYS' ||
+            (choice.triggerCombatOn === 'ON_FAILURE' && !isChoiceSuccessful);
         return res.status(200).json({
             success: rollDetails ? rollDetails.isVictory : true,
             rollDetails,
@@ -483,7 +485,10 @@ const processChoice = async (req, res) => {
             rewards: rewardsSummary,
             directorNotes,
             progress: resolvedNext.isEnding ? null : progress,
-            character: updatedCharacter
+            character: updatedCharacter,
+            triggerCombat,
+            combatChoiceId: triggerCombat ? choice.id : null,
+            combatEnemies: triggerCombat ? choice.combatEnemiesJson || null : null,
         });
     }
     catch (error) {

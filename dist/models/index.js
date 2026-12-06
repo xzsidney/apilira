@@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.FamilyCharacterSkill = exports.FamilyClassSkill = exports.FamilyAchievement = exports.FamilyStoryChoice = exports.FamilyStoryNode = exports.FamilyStoryAdventure = exports.FamilyActiveMission = exports.FamilyLocation = exports.FamilyShopItem = exports.FamilyBattleParticipant = exports.FamilyBattle = exports.FamilyTaskLog = exports.FamilyTask = exports.FamilyCharacter = exports.CharacterActivityLog = exports.CharacterStoryProgress = exports.DefinitionStoryTheme = exports.DefinitionStoryChoice = exports.DefinitionStoryNode = exports.DefinitionStoryAdventure = exports.DefinitionMissionIdleAction = exports.CharacterActiveMission = exports.DefinitionMissionIdle = exports.CharacterHaven = exports.CharacterKnownLocation = exports.DefinitionLocation = exports.CreationPackageItem = exports.CreationPackage = exports.CharacterVampireEquipment = exports.CharacterVampireBackground = exports.CharacterVampireMeritFlaw = exports.CharacterVampirePower = exports.CharacterVampireDiscipline = exports.CharacterVampireSkill = exports.CharacterVampireAttribute = exports.CharacterVampire = exports.DefinitionBloodPotency = exports.DefinitionDisciplinePower = exports.DefinitionDiscipline = exports.DefinitionResonance = exports.DefinitionPredator = exports.DefinitionClan = exports.DefinitionBackground = exports.DefinitionEquipment = exports.DefinitionMeritFlaw = exports.DefinitionArchetype = exports.DefinitionSkill = exports.DefinitionAttribute = exports.User = exports.sequelize = void 0;
-exports.DefinitionAction = exports.CharacterStatusTag = exports.WorldDirectorRule = exports.WorldNewsFeed = exports.WorldDistrictState = exports.WorldRelationship = exports.CharacterMageRote = exports.CharacterMageSphere = exports.CharacterWerewolfRite = exports.CharacterWerewolfGift = exports.CharacterHunterEdge = exports.CharacterEntityEquipment = exports.CharacterEntityMeritFlaw = exports.CharacterEntityBackground = exports.CharacterEntitySkill = exports.CharacterEntityAttribute = exports.CharacterMage = exports.CharacterWerewolf = exports.CharacterHunter = exports.CharacterHuman = exports.DefinitionMageRote = exports.DefinitionMageSphere = exports.DefinitionMageTradition = exports.DefinitionHunterPerk = exports.DefinitionHunterEdge = exports.DefinitionHunterCreed = exports.DefinitionWerewolfRite = exports.DefinitionWerewolfGift = exports.DefinitionWerewolfTribe = exports.DefinitionWerewolfAuspice = void 0;
+exports.CharacterCombatSession = exports.CharacterCombatSkill = exports.DefinitionCombatSkill = exports.DefinitionAction = exports.CharacterStatusTag = exports.WorldDirectorRule = exports.WorldNewsFeed = exports.WorldDistrictState = exports.WorldRelationship = exports.CharacterMageRote = exports.CharacterMageSphere = exports.CharacterWerewolfRite = exports.CharacterWerewolfGift = exports.CharacterHunterEdge = exports.CharacterEntityEquipment = exports.CharacterEntityMeritFlaw = exports.CharacterEntityBackground = exports.CharacterEntitySkill = exports.CharacterEntityAttribute = exports.CharacterMage = exports.CharacterWerewolf = exports.CharacterHunter = exports.CharacterHuman = exports.DefinitionMageRote = exports.DefinitionMageSphere = exports.DefinitionMageTradition = exports.DefinitionHunterPerk = exports.DefinitionHunterEdge = exports.DefinitionHunterCreed = exports.DefinitionWerewolfRite = exports.DefinitionWerewolfGift = exports.DefinitionWerewolfTribe = exports.DefinitionWerewolfAuspice = void 0;
 const db_1 = __importDefault(require("../config/db"));
 exports.sequelize = db_1.default;
 const User_1 = require("./User");
@@ -157,6 +157,12 @@ const CharacterStatusTag_1 = __importDefault(require("./CharacterStatusTag"));
 exports.CharacterStatusTag = CharacterStatusTag_1.default;
 const DefinitionAction_1 = __importDefault(require("./DefinitionAction"));
 exports.DefinitionAction = DefinitionAction_1.default;
+const DefinitionCombatSkill_1 = __importDefault(require("./DefinitionCombatSkill"));
+exports.DefinitionCombatSkill = DefinitionCombatSkill_1.default;
+const CharacterCombatSkill_1 = __importDefault(require("./CharacterCombatSkill"));
+exports.CharacterCombatSkill = CharacterCombatSkill_1.default;
+const CharacterCombatSession_1 = __importDefault(require("./CharacterCombatSession"));
+exports.CharacterCombatSession = CharacterCombatSession_1.default;
 // Initialize models
 (0, User_1.initUser)(db_1.default);
 (0, DefinitionAttribute_1.initDefinitionAttribute)(db_1.default);
@@ -374,3 +380,10 @@ CharacterVampire_1.CharacterVampire.hasMany(CharacterStatusTag_1.default, { as: 
 CharacterStatusTag_1.default.belongsTo(CharacterVampire_1.CharacterVampire, { as: 'character', foreignKey: 'characterId', constraints: false });
 CharacterStatusTag_1.default.belongsTo(DefinitionLocation_1.DefinitionLocation, { as: 'district', foreignKey: 'districtId', constraints: false });
 CharacterStatusTag_1.default.belongsTo(WorldNewsFeed_1.default, { as: 'sourceNews', foreignKey: 'sourceNewsId', constraints: false });
+// --- Combat Skills & Arena Sessions ---
+CharacterVampire_1.CharacterVampire.hasMany(CharacterCombatSkill_1.default, { as: 'combatSkills', foreignKey: 'characterVampireId' });
+CharacterCombatSkill_1.default.belongsTo(CharacterVampire_1.CharacterVampire, { foreignKey: 'characterVampireId' });
+DefinitionCombatSkill_1.default.hasMany(CharacterCombatSkill_1.default, { foreignKey: 'combatSkillId' });
+CharacterCombatSkill_1.default.belongsTo(DefinitionCombatSkill_1.default, { as: 'skill', foreignKey: 'combatSkillId' });
+CharacterVampire_1.CharacterVampire.hasMany(CharacterCombatSession_1.default, { as: 'combatSessions', foreignKey: 'characterVampireId' });
+CharacterCombatSession_1.default.belongsTo(CharacterVampire_1.CharacterVampire, { foreignKey: 'characterVampireId' });

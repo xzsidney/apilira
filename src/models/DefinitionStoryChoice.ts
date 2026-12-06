@@ -15,9 +15,11 @@ export interface DefinitionStoryChoiceAttributes {
   requiredMoney?: number | null;
   requiredEquipmentId?: string | null;
   directorOutcomeTag?: string | null;
+  triggerCombatOn?: 'NONE' | 'ALWAYS' | 'ON_FAILURE';
+  combatEnemiesJson?: any | null;
 }
 
-export interface DefinitionStoryChoiceCreationAttributes extends Optional<DefinitionStoryChoiceAttributes, 'id' | 'attributeReq' | 'skillReq' | 'difficulty' | 'successNodeId' | 'failureNodeId' | 'customStyle' | 'themeId' | 'requiredMoney' | 'requiredEquipmentId' | 'directorOutcomeTag'> {}
+export interface DefinitionStoryChoiceCreationAttributes extends Optional<DefinitionStoryChoiceAttributes, 'id' | 'attributeReq' | 'skillReq' | 'difficulty' | 'successNodeId' | 'failureNodeId' | 'customStyle' | 'themeId' | 'requiredMoney' | 'requiredEquipmentId' | 'directorOutcomeTag' | 'triggerCombatOn' | 'combatEnemiesJson'> {}
 
 class DefinitionStoryChoice extends Model<DefinitionStoryChoiceAttributes, DefinitionStoryChoiceCreationAttributes> implements DefinitionStoryChoiceAttributes {
   declare id: string;
@@ -33,6 +35,8 @@ class DefinitionStoryChoice extends Model<DefinitionStoryChoiceAttributes, Defin
   declare requiredMoney?: number | null;
   declare requiredEquipmentId?: string | null;
   declare directorOutcomeTag?: string | null;
+  declare triggerCombatOn: 'NONE' | 'ALWAYS' | 'ON_FAILURE';
+  declare combatEnemiesJson: any | null;
 }
 
 DefinitionStoryChoice.init(
@@ -92,6 +96,17 @@ DefinitionStoryChoice.init(
       type: DataTypes.STRING(60),
       allowNull: true,
       field: 'director_outcome_tag',
+    },
+    triggerCombatOn: {
+      type: DataTypes.ENUM('NONE', 'ALWAYS', 'ON_FAILURE'),
+      allowNull: false,
+      defaultValue: 'NONE',
+      field: 'trigger_combat_on',
+    },
+    combatEnemiesJson: {
+      type: DataTypes.JSON,
+      allowNull: true,
+      field: 'combat_enemies_json',
     },
   },
   {

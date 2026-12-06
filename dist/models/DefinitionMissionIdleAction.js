@@ -50,6 +50,17 @@ function initDefinitionMissionIdleAction(sequelize) {
             type: sequelize_1.DataTypes.TEXT,
             allowNull: false,
         },
+        triggerCombatOn: {
+            type: sequelize_1.DataTypes.ENUM('NONE', 'ALWAYS', 'ON_FAILURE'),
+            allowNull: false,
+            defaultValue: 'NONE',
+            field: 'trigger_combat_on',
+        },
+        combatEnemiesJson: {
+            type: sequelize_1.DataTypes.JSON,
+            allowNull: true,
+            field: 'combat_enemies_json',
+        },
     }, {
         sequelize,
         tableName: 'DefinitionMissionIdleAction',
