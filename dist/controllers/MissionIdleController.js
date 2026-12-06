@@ -59,10 +59,13 @@ const listAvailableMissions = async (req, res) => {
             });
             return res.status(200).json(plain);
         }
-        const allMissionsForChain = await models_1.DefinitionMissionIdle.findAll({
-            where: { category: { [sequelize_1.Op.notIn]: ['RECON', 'EXPLORE'] } },
-            attributes: ['id', 'title', 'locationId', 'category', 'baseDifficulty', 'allowedRequirements'],
-        });
+        const isFilteredByCategory = Boolean(category && category !== 'RECON' && category !== 'EXPLORE');
+        const allMissionsForChain = isFilteredByCategory
+            ? await models_1.DefinitionMissionIdle.findAll({
+                where: { category: { [sequelize_1.Op.notIn]: ['RECON', 'EXPLORE'] } },
+                attributes: ['id', 'title', 'locationId', 'category', 'baseDifficulty', 'allowedRequirements'],
+            })
+            : missions;
         const context = await (0, missionRequirementsService_1.loadProgressionContext)(String(characterId), allMissionsForChain);
         const modifiers = await WorldDirectorService_1.WorldDirectorService.getCharacterOperationalModifiers(String(characterId), null);
         const districtStates = await models_1.WorldDistrictState.findAll();
@@ -89,6 +92,7 @@ const listAvailableMissions = async (req, res) => {
             const heatLevel = dState?.heatLevel || 0;
             const districtHeatPenalty = (0, WorldDirectorService_1.computeHeatDifficultyPenalty)(heatLevel);
             const isCleanup = json.directorContext === 'CLEANUP';
+            const bypassStreetBlock = isCleanup || Boolean(json.requireHavenInDistrict);
             let cooldownRemainingSeconds = 0;
             if ((json.cooldownMinutes || 0) > 0) {
                 const lastRun = lastMissionRunMap.get(String(json.id));
@@ -104,7 +108,7 @@ const listAvailableMissions = async (req, res) => {
                 districtHeatPenalty,
                 characterTagPenalty: modifiers.tagPenalty,
                 totalDifficultyModifier: isCleanup ? 0 : Math.min(5, districtHeatPenalty + modifiers.tagPenalty),
-                blocksStreetOps: isCleanup ? false : modifiers.blocksStreetOps,
+                blocksStreetOps: bypassStreetBlock ? false : modifiers.blocksStreetOps,
                 cooldownRemainingSeconds,
             };
             return json;
@@ -416,8 +420,9 @@ const startMission = async (req, res) => {
         }
         // World Director: verificar bloqueio por Tag, cooldown por personagem e penalidade de dificuldade
         const isCleanupMission = missionDef.directorContext === 'CLEANUP';
+        const isHavenSurvival = Boolean(missionDef.requireHavenInDistrict);
         const modifiers = await WorldDirectorService_1.WorldDirectorService.getCharacterOperationalModifiers(characterId, missionDef.locationId || null);
-        if (!isCleanupMission && modifiers.blocksStreetOps) {
+        if (!isCleanupMission && !isHavenSurvival && modifiers.blocksStreetOps) {
             const blockingTag = modifiers.activeTags.find((t) => t.blocksStreetOps);
             return res.status(403).json({
                 error: `Operação bloqueada pela condição "${blockingTag?.label || 'Impedido'}". Aguarde a recuperação ou conclua uma missão de limpeza.`,
@@ -1002,10 +1007,12 @@ const resolveMission = async (req, res) => {
             }
             activeMission.status = 'FAILED';
             if (missionDef.category !== 'RECON') {
-                const recklessnessNote = await WorldDirectorService_1.WorldDirectorService.applyWantedRecklessnessPenalty(character.id, missionDef.locationId || null);
-                if (recklessnessNote) {
-                    report.finalChanges.push(recklessnessNote);
-                    await character.reload();
+                if (!missionDef.requireHavenInDistrict) {
+                    const recklessnessNote = await WorldDirectorService_1.WorldDirectorService.applyWantedRecklessnessPenalty(character.id, missionDef.locationId || null);
+                    if (recklessnessNote) {
+                        report.finalChanges.push(recklessnessNote);
+                        await character.reload();
+                    }
                 }
                 const triggerEvent = report.isBestialFailure ? 'BESTIAL_FAILURE' : 'MISSION_FAILED';
                 const directorRes = await WorldDirectorService_1.WorldDirectorService.processEvent({
