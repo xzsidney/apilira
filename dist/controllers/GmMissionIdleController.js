@@ -137,7 +137,7 @@ exports.deleteMission = deleteMission;
 const createAction = async (req, res) => {
     try {
         const { missionId } = req.params;
-        const { stepOrder, name, description, difficulty, attributeReq, skillReq, successText, failureText, arenaBackdropUrl, arena_backdrop_url, } = req.body;
+        const { stepOrder, name, description, difficulty, attributeReq, skillReq, successText, failureText, triggerCombatOn, trigger_combat_on, combatEnemiesJson, combat_enemies_json, arenaBackdropUrl, arena_backdrop_url, } = req.body;
         const userId = req.userId;
         const isLeadMaster = userId === "37339df8-b042-458d-8d9c-d15cf18adbd8" || req.userRole === "ADMIN";
         if (!name || !description || !successText || !failureText) {
@@ -155,6 +155,12 @@ const createAction = async (req, res) => {
             const count = await models_1.DefinitionMissionIdleAction.count({ where: { missionId } });
             order = count + 1;
         }
+        const rawTrigger = triggerCombatOn ?? trigger_combat_on;
+        const validTrigger = ['NONE', 'ALWAYS', 'ON_FAILURE'].includes(String(rawTrigger))
+            ? String(rawTrigger)
+            : 'NONE';
+        const rawEnemies = combatEnemiesJson ?? combat_enemies_json;
+        const normalizedEnemies = Array.isArray(rawEnemies) && rawEnemies.length > 0 ? rawEnemies : null;
         const action = await models_1.DefinitionMissionIdleAction.create({
             missionId,
             stepOrder: parseInt(order, 10),
@@ -165,6 +171,8 @@ const createAction = async (req, res) => {
             skillReq: skillReq || null,
             successText,
             failureText,
+            triggerCombatOn: validTrigger,
+            combatEnemiesJson: normalizedEnemies,
             arenaBackdropUrl: (arenaBackdropUrl ?? arena_backdrop_url) || null
         });
         return res.status(201).json(action);
@@ -178,7 +186,7 @@ exports.createAction = createAction;
 const updateAction = async (req, res) => {
     try {
         const { actionId } = req.params;
-        const { stepOrder, name, description, difficulty, attributeReq, skillReq, successText, failureText, arenaBackdropUrl, arena_backdrop_url, } = req.body;
+        const { stepOrder, name, description, difficulty, attributeReq, skillReq, successText, failureText, triggerCombatOn, trigger_combat_on, combatEnemiesJson, combat_enemies_json, arenaBackdropUrl, arena_backdrop_url, } = req.body;
         const userId = req.userId;
         const isLeadMaster = userId === "37339df8-b042-458d-8d9c-d15cf18adbd8" || req.userRole === "ADMIN";
         const action = await models_1.DefinitionMissionIdleAction.findByPk(actionId);
@@ -199,6 +207,17 @@ const updateAction = async (req, res) => {
         action.skillReq = skillReq !== undefined ? (skillReq || null) : action.skillReq;
         action.successText = successText ?? action.successText;
         action.failureText = failureText ?? action.failureText;
+        const incomingTrigger = triggerCombatOn !== undefined ? triggerCombatOn : trigger_combat_on;
+        if (incomingTrigger !== undefined) {
+            action.triggerCombatOn = ['NONE', 'ALWAYS', 'ON_FAILURE'].includes(String(incomingTrigger))
+                ? String(incomingTrigger)
+                : 'NONE';
+        }
+        const incomingEnemies = combatEnemiesJson !== undefined ? combatEnemiesJson : combat_enemies_json;
+        if (incomingEnemies !== undefined) {
+            action.combatEnemiesJson =
+                Array.isArray(incomingEnemies) && incomingEnemies.length > 0 ? incomingEnemies : null;
+        }
         const incomingBackdrop = arenaBackdropUrl !== undefined ? arenaBackdropUrl : arena_backdrop_url;
         if (incomingBackdrop !== undefined) {
             action.arenaBackdropUrl = incomingBackdrop || null;

@@ -276,6 +276,149 @@ const equipCombatDeck = async (req, res) => {
     }
 };
 exports.equipCombatDeck = equipCombatDeck;
+function tierLabelFromThreatTier(threatTier) {
+    const tier = Number(threatTier || 1);
+    if (tier >= 5)
+        return 'Matusalém';
+    if (tier === 4)
+        return 'Ancião';
+    if (tier === 3)
+        return 'Veterano';
+    if (tier === 2)
+        return 'Ancilla';
+    return 'Neófito';
+}
+function mapAttributesToCombatFormat(raw) {
+    return {
+        forca: raw['forca'] ?? 2,
+        destreza: raw['destreza'] ?? 2,
+        vigor: raw['vigor'] ?? 2,
+        raciocinio: raw['raciocinio'] ?? 2,
+        determinacao: raw['determinacao'] ?? 2,
+        manipulacao: raw['manipulacao'] ?? 1,
+    };
+}
+function mapSkillsToCombatFormat(raw) {
+    return {
+        briga: raw['briga'] ?? 0,
+        armasBrancas: raw['armas brancas'] ?? 0,
+        armasDeFogo: raw['armas de fogo'] ?? 0,
+        furtividade: raw['furtividade'] ?? 0,
+        esquiva: raw['esquiva'] ?? raw['atletismo'] ?? 0,
+        lideranca: raw['lideranca'] ?? 0,
+        subterfugio: raw['subterfugio'] ?? 0,
+        ocultismo: raw['ocultismo'] ?? 0,
+    };
+}
+function hasCompleteInlineStats(enemy) {
+    const hasAttrs = enemy?.attributes &&
+        typeof enemy.attributes === 'object' &&
+        Object.keys(enemy.attributes).length > 0;
+    const hasAbilities = enemy?.abilities &&
+        typeof enemy.abilities === 'object' &&
+        Object.keys(enemy.abilities).length > 0;
+    return Boolean(hasAttrs && hasAbilities);
+}
+const NON_VAMPIRE_MODELS = [
+    { species: 'HUMAN', model: models_1.CharacterHuman, defaultLabel: 'Humano' },
+    { species: 'HUNTER', model: models_1.CharacterHunter, defaultLabel: 'Caçador' },
+    { species: 'WEREWOLF', model: models_1.CharacterWerewolf, defaultLabel: 'Lobisomem' },
+    { species: 'MAGE', model: models_1.CharacterMage, defaultLabel: 'Mago' },
+];
+async function loadVampireEnemyProfile(enemyId) {
+    const vamp = await models_1.CharacterVampire.findByPk(enemyId, {
+        include: [
+            { model: models_1.DefinitionClan },
+            { model: models_1.CharacterVampireAttribute, include: [{ model: models_1.DefinitionAttribute }] },
+            { model: models_1.CharacterVampireSkill, include: [{ model: models_1.DefinitionSkill }] },
+            { model: models_1.CharacterVampireDiscipline, include: [{ model: models_1.DefinitionDiscipline }] },
+        ],
+    });
+    if (!vamp)
+        return null;
+    const { attributes, skills, disciplines } = extractSheetMaps(vamp);
+    const clanName = vamp.DefinitionClan?.name || null;
+    const threatTier = Number(vamp.threatTier || 1);
+    return {
+        id: vamp.id,
+        name: vamp.name,
+        epithet: vamp.concept || (clanName ? `Vampiro ${clanName}` : 'Vampiro'),
+        clan: clanName || undefined,
+        species: 'VAMPIRE',
+        threatTier,
+        level: threatTier,
+        tier: tierLabelFromThreatTier(threatTier),
+        combatSpriteUrl: vamp.combatSpriteUrl || null,
+        spriteUrl: vamp.combatSpriteUrl || null,
+        attributes: mapAttributesToCombatFormat(attributes),
+        abilities: mapSkillsToCombatFormat(skills),
+        disciplines,
+    };
+}
+async function loadEntityEnemyProfile(enemyId, species, model, defaultLabel) {
+    const row = await model.findByPk(enemyId, {
+        attributes: ['id', 'name', 'title', 'concept', 'threatTier', 'combatSpriteUrl'],
+    });
+    if (!row)
+        return null;
+    const [attrRows, skillRows] = await Promise.all([
+        models_1.CharacterEntityAttribute.findAll({
+            where: { entityType: species, entityId: enemyId },
+            include: [{ model: models_1.DefinitionAttribute, as: 'definitionAttribute' }],
+        }),
+        models_1.CharacterEntitySkill.findAll({
+            where: { entityType: species, entityId: enemyId },
+            include: [{ model: models_1.DefinitionSkill, as: 'definitionSkill' }],
+        }),
+    ]);
+    const rawAttrs = {};
+    for (const attrRow of attrRows) {
+        const name = attrRow.definitionAttribute?.name;
+        if (name)
+            rawAttrs[normalizeKey(name)] = Number(attrRow.value || 1);
+    }
+    const rawSkills = {};
+    for (const skillRow of skillRows) {
+        const name = skillRow.definitionSkill?.name;
+        if (name)
+            rawSkills[normalizeKey(name)] = Number(skillRow.value || 0);
+    }
+    const threatTier = Number(row.threatTier || 1);
+    return {
+        id: row.id,
+        name: row.name,
+        epithet: row.title || row.concept || defaultLabel,
+        species,
+        threatTier,
+        level: threatTier,
+        tier: tierLabelFromThreatTier(threatTier),
+        combatSpriteUrl: row.combatSpriteUrl || null,
+        spriteUrl: row.combatSpriteUrl || null,
+        attributes: mapAttributesToCombatFormat(rawAttrs),
+        abilities: mapSkillsToCombatFormat(rawSkills),
+    };
+}
+async function resolveNpcEnemyFromDatabase(enemyId, speciesHint) {
+    const normalizedSpecies = String(speciesHint || '').toUpperCase().trim();
+    if (normalizedSpecies === 'VAMPIRE') {
+        const found = await loadVampireEnemyProfile(enemyId);
+        if (found)
+            return found;
+    }
+    else {
+        const hinted = NON_VAMPIRE_MODELS.find((m) => m.species === normalizedSpecies);
+        if (hinted) {
+            const found = await loadEntityEnemyProfile(enemyId, hinted.species, hinted.model, hinted.defaultLabel);
+            if (found)
+                return found;
+        }
+    }
+    const results = await Promise.all([
+        loadVampireEnemyProfile(enemyId),
+        ...NON_VAMPIRE_MODELS.map((m) => loadEntityEnemyProfile(enemyId, m.species, m.model, m.defaultLabel)),
+    ]);
+    return results.find(Boolean) || null;
+}
 const startCombatSession = async (req, res) => {
     try {
         const { characterId, contextType = 'AFK_MISSION', contextRefId = null, enemiesOverride = null, } = req.body;
@@ -369,8 +512,27 @@ const startCombatSession = async (req, res) => {
             ];
         }
         const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        const dbEnemyProfileMap = new Map();
+        const idsNeedingFullProfile = Array.from(new Set(enemies
+            .filter((e) => e?.id && uuidRegex.test(String(e.id)) && !hasCompleteInlineStats(e))
+            .map((e) => ({ id: String(e.id), species: e?.species }))));
+        if (idsNeedingFullProfile.length > 0) {
+            const resolvedProfiles = await Promise.all(idsNeedingFullProfile.map(async (item) => {
+                const profile = await resolveNpcEnemyFromDatabase(item.id, item.species);
+                return { id: item.id, profile };
+            }));
+            for (const { id, profile } of resolvedProfiles) {
+                if (profile) {
+                    dbEnemyProfileMap.set(id, profile);
+                }
+            }
+        }
         const missingSpriteIds = enemies
-            .filter((e) => !e?.spriteUrl && !e?.combatSpriteUrl && e?.id && uuidRegex.test(String(e.id)))
+            .filter((e) => !e?.spriteUrl &&
+            !e?.combatSpriteUrl &&
+            e?.id &&
+            uuidRegex.test(String(e.id)) &&
+            !dbEnemyProfileMap.has(String(e.id)))
             .map((e) => String(e.id));
         const dbSpriteMap = new Map();
         if (missingSpriteIds.length > 0) {
@@ -387,10 +549,23 @@ const startCombatSession = async (req, res) => {
                 }
             }
         }
-        const enrichedEnemies = enemies.map((e) => ({
-            ...e,
-            spriteUrl: e?.spriteUrl || e?.combatSpriteUrl || (e?.id ? dbSpriteMap.get(String(e.id)) : null) || null,
-        }));
+        const enrichedEnemies = enemies.map((e) => {
+            const enemyId = e?.id ? String(e.id) : '';
+            const dbProfile = enemyId ? dbEnemyProfileMap.get(enemyId) : null;
+            if (dbProfile) {
+                const resolvedSprite = dbProfile.combatSpriteUrl || e?.spriteUrl || e?.combatSpriteUrl || null;
+                return {
+                    ...e,
+                    ...dbProfile,
+                    spriteUrl: resolvedSprite,
+                    combatSpriteUrl: resolvedSprite,
+                };
+            }
+            return {
+                ...e,
+                spriteUrl: e?.spriteUrl || e?.combatSpriteUrl || (enemyId ? dbSpriteMap.get(enemyId) : null) || null,
+            };
+        });
         const { attributes, skills, disciplines } = extractSheetMaps(character);
         const { weapons: equippedWeapons, armorLevel } = extractEquippedGear(character);
         const clanName = character.DefinitionClan?.name || 'Brujah';

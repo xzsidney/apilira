@@ -333,6 +333,10 @@ export const createChoice = async (req: AuthenticatedRequest, res: Response) => 
       requiredMoney,
       requiredEquipmentId,
       directorOutcomeTag,
+      triggerCombatOn,
+      trigger_combat_on,
+      combatEnemiesJson,
+      combat_enemies_json,
       arenaBackdropUrl,
       arena_backdrop_url,
     } = req.body;
@@ -356,6 +360,13 @@ export const createChoice = async (req: AuthenticatedRequest, res: Response) => 
       return res.status(403).json({ error: "Permissão negada para adicionar escolhas nesta cena" });
     }
 
+    const rawTrigger = triggerCombatOn ?? trigger_combat_on;
+    const validTrigger = ['NONE', 'ALWAYS', 'ON_FAILURE'].includes(String(rawTrigger))
+      ? (String(rawTrigger) as 'NONE' | 'ALWAYS' | 'ON_FAILURE')
+      : 'NONE';
+    const rawEnemies = combatEnemiesJson ?? combat_enemies_json;
+    const normalizedEnemies = Array.isArray(rawEnemies) && rawEnemies.length > 0 ? rawEnemies : null;
+
     const choice = await DefinitionStoryChoice.create({
       nodeId,
       choiceText,
@@ -369,6 +380,8 @@ export const createChoice = async (req: AuthenticatedRequest, res: Response) => 
       requiredMoney: requiredMoney !== undefined && requiredMoney !== '' && requiredMoney !== null ? parseInt(requiredMoney, 10) : null,
       requiredEquipmentId: requiredEquipmentId || null,
       directorOutcomeTag: directorOutcomeTag || null,
+      triggerCombatOn: validTrigger,
+      combatEnemiesJson: normalizedEnemies,
       arenaBackdropUrl: (arenaBackdropUrl ?? arena_backdrop_url) || null
     });
 
@@ -394,6 +407,10 @@ export const updateChoice = async (req: AuthenticatedRequest, res: Response) => 
       requiredMoney,
       requiredEquipmentId,
       directorOutcomeTag,
+      triggerCombatOn,
+      trigger_combat_on,
+      combatEnemiesJson,
+      combat_enemies_json,
       arenaBackdropUrl,
       arena_backdrop_url,
     } = req.body;
@@ -429,6 +446,17 @@ export const updateChoice = async (req: AuthenticatedRequest, res: Response) => 
     choice.requiredMoney = requiredMoney !== undefined ? (requiredMoney !== '' && requiredMoney !== null ? parseInt(requiredMoney, 10) : null) : choice.requiredMoney;
     choice.requiredEquipmentId = requiredEquipmentId !== undefined ? (requiredEquipmentId || null) : choice.requiredEquipmentId;
     choice.directorOutcomeTag = directorOutcomeTag !== undefined ? (directorOutcomeTag || null) : choice.directorOutcomeTag;
+    const incomingTrigger = triggerCombatOn !== undefined ? triggerCombatOn : trigger_combat_on;
+    if (incomingTrigger !== undefined) {
+      choice.triggerCombatOn = ['NONE', 'ALWAYS', 'ON_FAILURE'].includes(String(incomingTrigger))
+        ? (String(incomingTrigger) as 'NONE' | 'ALWAYS' | 'ON_FAILURE')
+        : 'NONE';
+    }
+    const incomingEnemies = combatEnemiesJson !== undefined ? combatEnemiesJson : combat_enemies_json;
+    if (incomingEnemies !== undefined) {
+      choice.combatEnemiesJson =
+        Array.isArray(incomingEnemies) && incomingEnemies.length > 0 ? incomingEnemies : null;
+    }
     const incomingChoiceBackdrop = arenaBackdropUrl !== undefined ? arenaBackdropUrl : arena_backdrop_url;
     if (incomingChoiceBackdrop !== undefined) {
       choice.arenaBackdropUrl = incomingChoiceBackdrop || null;

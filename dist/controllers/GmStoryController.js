@@ -253,7 +253,7 @@ exports.deleteNode = deleteNode;
 // ==================== ESCOLHAS / RAMIFICAÇÕES ====================
 const createChoice = async (req, res) => {
     try {
-        const { nodeId, choiceText, attributeReq, skillReq, difficulty, successNodeId, failureNodeId, customStyle, themeId, requiredMoney, requiredEquipmentId, directorOutcomeTag, arenaBackdropUrl, arena_backdrop_url, } = req.body;
+        const { nodeId, choiceText, attributeReq, skillReq, difficulty, successNodeId, failureNodeId, customStyle, themeId, requiredMoney, requiredEquipmentId, directorOutcomeTag, triggerCombatOn, trigger_combat_on, combatEnemiesJson, combat_enemies_json, arenaBackdropUrl, arena_backdrop_url, } = req.body;
         const userId = req.userId;
         const isLeadMaster = userId === "37339df8-b042-458d-8d9c-d15cf18adbd8" || req.userRole === "ADMIN";
         if (!nodeId || !choiceText) {
@@ -269,6 +269,12 @@ const createChoice = async (req, res) => {
         if (!adventure) {
             return res.status(403).json({ error: "Permissão negada para adicionar escolhas nesta cena" });
         }
+        const rawTrigger = triggerCombatOn ?? trigger_combat_on;
+        const validTrigger = ['NONE', 'ALWAYS', 'ON_FAILURE'].includes(String(rawTrigger))
+            ? String(rawTrigger)
+            : 'NONE';
+        const rawEnemies = combatEnemiesJson ?? combat_enemies_json;
+        const normalizedEnemies = Array.isArray(rawEnemies) && rawEnemies.length > 0 ? rawEnemies : null;
         const choice = await models_1.DefinitionStoryChoice.create({
             nodeId,
             choiceText,
@@ -282,6 +288,8 @@ const createChoice = async (req, res) => {
             requiredMoney: requiredMoney !== undefined && requiredMoney !== '' && requiredMoney !== null ? parseInt(requiredMoney, 10) : null,
             requiredEquipmentId: requiredEquipmentId || null,
             directorOutcomeTag: directorOutcomeTag || null,
+            triggerCombatOn: validTrigger,
+            combatEnemiesJson: normalizedEnemies,
             arenaBackdropUrl: (arenaBackdropUrl ?? arena_backdrop_url) || null
         });
         return res.status(201).json(choice);
@@ -295,7 +303,7 @@ exports.createChoice = createChoice;
 const updateChoice = async (req, res) => {
     try {
         const { id } = req.params;
-        const { choiceText, attributeReq, skillReq, difficulty, successNodeId, failureNodeId, customStyle, themeId, requiredMoney, requiredEquipmentId, directorOutcomeTag, arenaBackdropUrl, arena_backdrop_url, } = req.body;
+        const { choiceText, attributeReq, skillReq, difficulty, successNodeId, failureNodeId, customStyle, themeId, requiredMoney, requiredEquipmentId, directorOutcomeTag, triggerCombatOn, trigger_combat_on, combatEnemiesJson, combat_enemies_json, arenaBackdropUrl, arena_backdrop_url, } = req.body;
         const userId = req.userId;
         const isLeadMaster = userId === "37339df8-b042-458d-8d9c-d15cf18adbd8" || req.userRole === "ADMIN";
         const choice = await models_1.DefinitionStoryChoice.findByPk(id);
@@ -323,6 +331,17 @@ const updateChoice = async (req, res) => {
         choice.requiredMoney = requiredMoney !== undefined ? (requiredMoney !== '' && requiredMoney !== null ? parseInt(requiredMoney, 10) : null) : choice.requiredMoney;
         choice.requiredEquipmentId = requiredEquipmentId !== undefined ? (requiredEquipmentId || null) : choice.requiredEquipmentId;
         choice.directorOutcomeTag = directorOutcomeTag !== undefined ? (directorOutcomeTag || null) : choice.directorOutcomeTag;
+        const incomingTrigger = triggerCombatOn !== undefined ? triggerCombatOn : trigger_combat_on;
+        if (incomingTrigger !== undefined) {
+            choice.triggerCombatOn = ['NONE', 'ALWAYS', 'ON_FAILURE'].includes(String(incomingTrigger))
+                ? String(incomingTrigger)
+                : 'NONE';
+        }
+        const incomingEnemies = combatEnemiesJson !== undefined ? combatEnemiesJson : combat_enemies_json;
+        if (incomingEnemies !== undefined) {
+            choice.combatEnemiesJson =
+                Array.isArray(incomingEnemies) && incomingEnemies.length > 0 ? incomingEnemies : null;
+        }
         const incomingChoiceBackdrop = arenaBackdropUrl !== undefined ? arenaBackdropUrl : arena_backdrop_url;
         if (incomingChoiceBackdrop !== undefined) {
             choice.arenaBackdropUrl = incomingChoiceBackdrop || null;

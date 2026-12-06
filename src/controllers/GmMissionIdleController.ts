@@ -180,6 +180,10 @@ export const createAction = async (req: AuthenticatedRequest, res: Response) => 
       skillReq, 
       successText, 
       failureText,
+      triggerCombatOn,
+      trigger_combat_on,
+      combatEnemiesJson,
+      combat_enemies_json,
       arenaBackdropUrl,
       arena_backdrop_url,
     } = req.body;
@@ -204,6 +208,13 @@ export const createAction = async (req: AuthenticatedRequest, res: Response) => 
       order = count + 1;
     }
 
+    const rawTrigger = triggerCombatOn ?? trigger_combat_on;
+    const validTrigger = ['NONE', 'ALWAYS', 'ON_FAILURE'].includes(String(rawTrigger))
+      ? String(rawTrigger)
+      : 'NONE';
+    const rawEnemies = combatEnemiesJson ?? combat_enemies_json;
+    const normalizedEnemies = Array.isArray(rawEnemies) && rawEnemies.length > 0 ? rawEnemies : null;
+
     const action = await DefinitionMissionIdleAction.create({
       missionId,
       stepOrder: parseInt(order, 10),
@@ -214,6 +225,8 @@ export const createAction = async (req: AuthenticatedRequest, res: Response) => 
       skillReq: skillReq || null,
       successText,
       failureText,
+      triggerCombatOn: validTrigger,
+      combatEnemiesJson: normalizedEnemies,
       arenaBackdropUrl: (arenaBackdropUrl ?? arena_backdrop_url) || null
     } as any);
 
@@ -236,6 +249,10 @@ export const updateAction = async (req: AuthenticatedRequest, res: Response) => 
       skillReq, 
       successText, 
       failureText,
+      triggerCombatOn,
+      trigger_combat_on,
+      combatEnemiesJson,
+      combat_enemies_json,
       arenaBackdropUrl,
       arena_backdrop_url,
     } = req.body;
@@ -262,6 +279,17 @@ export const updateAction = async (req: AuthenticatedRequest, res: Response) => 
     (action as any).skillReq = skillReq !== undefined ? (skillReq || null) : (action as any).skillReq;
     (action as any).successText = successText ?? (action as any).successText;
     (action as any).failureText = failureText ?? (action as any).failureText;
+    const incomingTrigger = triggerCombatOn !== undefined ? triggerCombatOn : trigger_combat_on;
+    if (incomingTrigger !== undefined) {
+      (action as any).triggerCombatOn = ['NONE', 'ALWAYS', 'ON_FAILURE'].includes(String(incomingTrigger))
+        ? String(incomingTrigger)
+        : 'NONE';
+    }
+    const incomingEnemies = combatEnemiesJson !== undefined ? combatEnemiesJson : combat_enemies_json;
+    if (incomingEnemies !== undefined) {
+      (action as any).combatEnemiesJson =
+        Array.isArray(incomingEnemies) && incomingEnemies.length > 0 ? incomingEnemies : null;
+    }
     const incomingBackdrop = arenaBackdropUrl !== undefined ? arenaBackdropUrl : arena_backdrop_url;
     if (incomingBackdrop !== undefined) {
       (action as any).arenaBackdropUrl = incomingBackdrop || null;
