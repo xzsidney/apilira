@@ -112,6 +112,16 @@ const listAvailableMissions = async (req, res) => {
         if (String(discoveredOnly) === 'true') {
             enriched = enriched.filter((m) => m.locationId && context.discoveredLocationIds.has(String(m.locationId)));
         }
+        // Missões exclusivas do bairro do Refúgio só aparecem para o bairro onde o Refúgio está localizado
+        enriched = enriched.filter((m) => {
+            const reqHaven = Boolean(m.requireHavenInDistrict || m.allowedRequirements?.requireHavenInDistrict);
+            if (reqHaven) {
+                return Boolean(m.locationId &&
+                    context.havenLocationId &&
+                    String(m.locationId) === String(context.havenLocationId));
+            }
+            return true;
+        });
         return res.status(200).json(enriched);
     }
     catch (error) {

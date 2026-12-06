@@ -127,6 +127,19 @@ export const listAvailableMissions = async (req: Request, res: Response) => {
       );
     }
 
+    // Missões exclusivas do bairro do Refúgio só aparecem para o bairro onde o Refúgio está localizado
+    enriched = enriched.filter((m: any) => {
+      const reqHaven = Boolean(m.requireHavenInDistrict || m.allowedRequirements?.requireHavenInDistrict);
+      if (reqHaven) {
+        return Boolean(
+          m.locationId &&
+          context.havenLocationId &&
+          String(m.locationId) === String(context.havenLocationId)
+        );
+      }
+      return true;
+    });
+
     return res.status(200).json(enriched);
   } catch (error) {
     console.error('Error fetching idle missions:', error);
