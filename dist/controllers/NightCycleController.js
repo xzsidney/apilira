@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.sewerRatHunt = exports.bookHotelRoom = exports.returnToHaven = exports.applySunDamage = exports.takeShelter = exports.awakenNewNight = exports.travelToDistrict = exports.calculateTransit = exports.getNightStatus = void 0;
+exports.healCharacter = exports.sewerRatHunt = exports.bookHotelRoom = exports.returnToHaven = exports.applySunDamage = exports.takeShelter = exports.awakenNewNight = exports.travelToDistrict = exports.calculateTransit = exports.getNightStatus = void 0;
 const NightCycleService_1 = require("../services/NightCycleService");
 const getNightStatus = async (req, res) => {
     try {
@@ -136,3 +136,21 @@ const sewerRatHunt = async (req, res) => {
     }
 };
 exports.sewerRatHunt = sewerRatHunt;
+const healCharacter = async (req, res) => {
+    try {
+        const { characterId } = req.params;
+        const { method = 'HAVEN_MEND' } = req.body || {};
+        if (!characterId)
+            return res.status(400).json({ error: 'characterId é obrigatório' });
+        const result = await NightCycleService_1.NightCycleService.healInHaven(characterId, method);
+        return res.status(200).json(result);
+    }
+    catch (error) {
+        if (error instanceof NightCycleService_1.NightCycleError) {
+            return res.status(error.statusCode).json({ error: error.message });
+        }
+        console.error('Erro ao curar personagem:', error);
+        return res.status(500).json({ error: error.message || 'Erro interno do servidor' });
+    }
+};
+exports.healCharacter = healCharacter;

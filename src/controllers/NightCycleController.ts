@@ -138,3 +138,20 @@ export const sewerRatHunt = async (req: Request, res: Response) => {
   }
 };
 
+export const healCharacter = async (req: Request, res: Response) => {
+  try {
+    const { characterId } = req.params;
+    const { method = 'HAVEN_MEND' } = req.body || {};
+    if (!characterId) return res.status(400).json({ error: 'characterId é obrigatório' });
+
+    const result = await NightCycleService.healInHaven(characterId, method);
+    return res.status(200).json(result);
+  } catch (error: any) {
+    if (error instanceof NightCycleError) {
+      return res.status(error.statusCode).json({ error: error.message });
+    }
+    console.error('Erro ao curar personagem:', error);
+    return res.status(500).json({ error: error.message || 'Erro interno do servidor' });
+  }
+};
+

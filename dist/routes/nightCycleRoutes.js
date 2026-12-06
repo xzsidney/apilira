@@ -13,4 +13,5 @@ router.post('/:characterId/sun-damage', NightCycleController_1.applySunDamage);
 router.post('/:characterId/return-haven', NightCycleController_1.returnToHaven);
 router.post('/:characterId/hotel/book', NightCycleController_1.bookHotelRoom);
 router.post('/:characterId/sewer/hunt', NightCycleController_1.sewerRatHunt);
+router.post('/:characterId/heal', authMiddleware_1.authMiddleware, NightCycleController_1.healCharacter);
 exports.default = router;

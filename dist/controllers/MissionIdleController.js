@@ -319,6 +319,13 @@ const startMission = async (req, res) => {
                 error: 'O Sol raiou em Nocturna (06:00)! É impossível realizar operações durante o dia. Retorne ao seu refúgio e avance para a próxima noite.'
             });
         }
+        // Bloqueia operações se a Vitalidade estiver esgotada
+        const totalHealthDmg = (character.healthDamageSuperficial || 0) + (character.healthDamageAggravated || 0);
+        if (totalHealthDmg >= (character.healthMax || 4)) {
+            return res.status(403).json({
+                error: 'Você está gravemente ferido (Vitalidade esgotada) e não pode operar pela cidade. Retorne ao Refúgio para se curar ou procure um médico.'
+            });
+        }
         const getAttrVal = (name) => {
             const found = character.CharacterVampireAttributes?.find((a) => a.DefinitionAttribute?.name === name);
             return found ? found.value : 1;

@@ -151,6 +151,10 @@ class NightCycleService {
         if (activeMission) {
             throw new NightCycleError(400, 'Você possui uma operação em andamento. Conclua ou cancele a operação antes de se deslocar.');
         }
+        const totalHealthDmg = (character.healthDamageSuperficial || 0) + (character.healthDamageAggravated || 0);
+        if (totalHealthDmg >= (character.healthMax || 4)) {
+            throw new NightCycleError(403, 'Você está gravemente ferido (Vitalidade esgotada) e não pode andar pela cidade. Retorne ao Refúgio para se curar ou procure um médico.');
+        }
         const transit = await this.calculateTransit(character.currentLocationId || null, toLocationId, characterId);
         const modes = transit.modes || [];
         const selectedMode = modes.find((m) => m.id === modeId);
@@ -309,6 +313,13 @@ class NightCycleService {
             character.willpowerDamageSuperficial = Math.max(0, character.willpowerDamageSuperficial - 1);
             willpowerHealed = 1;
         }
+        // Descanso no Refúgio também recupera 1 caixa de dano leve (ou 1 agravado se não houver superficial)
+        if (character.healthDamageSuperficial > 0) {
+            character.healthDamageSuperficial = Math.max(0, character.healthDamageSuperficial - 1);
+        }
+        else if (character.healthDamageAggravated > 0) {
+            character.healthDamageAggravated = Math.max(0, character.healthDamageAggravated - 1);
+        }
         // Reseta o relógio noturno para as 20:00 (0 minutos gastos)
         character.nightMinutesSpent = 0;
         character.isRestingInHaven = true;
@@ -322,6 +333,64 @@ class NightCycleService {
             diceRoll,
             hungerIncreased,
             willpowerHealed
+        };
+    }
+    /**
+     * Cura ferimentos no Refúgio (Remendar Sangue V5) ou via Médico Clandestino.
+     */
+    static async healInHaven(characterId, method = 'HAVEN_MEND') {
+        const character = await models_1.CharacterVampire.findByPk(characterId);
+        if (!character)
+            throw new NightCycleError(404, 'Personagem não encontrado');
+        if (character.healthDamageSuperficial === 0 && character.healthDamageAggravated === 0) {
+            return {
+                success: true,
+                method,
+                message: 'Sua Vitalidade já está intacta.',
+                character,
+            };
+        }
+        if (method === 'CLANDESTINE_MEDIC') {
+            const cost = (character.money || 0) >= 150 ? 150 : 0;
+            character.money = Math.max(0, (character.money || 0) - cost);
+            character.healthDamageSuperficial = 0;
+            character.healthDamageAggravated = Math.max(0, (character.healthDamageAggravated || 0) - 2);
+            await character.save();
+            return {
+                success: true,
+                method,
+                costPaid: cost,
+                message: cost > 0
+                    ? `Médico Clandestino tratou seus ferimentos (-R$ ${cost}).`
+                    : 'Atendimento médico de emergência realizado.',
+                character,
+            };
+        }
+        // HAVEN_MEND (Remendar Sangue V5)
+        if ((character.hunger || 0) >= 5) {
+            throw new NightCycleError(400, 'Sua Fome está no limite (5/5). Alimente-se no Refúgio ou procure o Médico Clandestino.');
+        }
+        const diceRoll = Math.floor(Math.random() * 10) + 1;
+        const rouseSuccess = diceRoll >= 6;
+        if (!rouseSuccess) {
+            character.hunger = Math.min(5, (character.hunger || 0) + 1);
+        }
+        if ((character.healthDamageSuperficial || 0) > 0) {
+            character.healthDamageSuperficial = Math.max(0, character.healthDamageSuperficial - 2);
+        }
+        else if ((character.healthDamageAggravated || 0) > 0) {
+            character.healthDamageAggravated = Math.max(0, character.healthDamageAggravated - 1);
+        }
+        await character.save();
+        return {
+            success: true,
+            method,
+            diceRoll,
+            rouseSuccess,
+            message: rouseSuccess
+                ? `Você remendou seus ferimentos usando a Vitae sem aumentar a Fome (Rouse: ${diceRoll}).`
+                : `Você remendou seus ferimentos, mas a Fome aumentou para ${character.hunger}/5 (Rouse: ${diceRoll}).`,
+            character,
         };
     }
     /**

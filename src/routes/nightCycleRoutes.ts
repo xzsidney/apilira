@@ -8,7 +8,8 @@ import {
   returnToHaven,
   bookHotelRoom,
   sewerRatHunt,
-  travelToDistrict
+  travelToDistrict,
+  healCharacter
 } from '../controllers/NightCycleController';
 import { authMiddleware } from '../middlewares/authMiddleware';
 
@@ -23,5 +24,6 @@ router.post('/:characterId/sun-damage', applySunDamage);
 router.post('/:characterId/return-haven', returnToHaven);
 router.post('/:characterId/hotel/book', bookHotelRoom);
 router.post('/:characterId/sewer/hunt', sewerRatHunt);
+router.post('/:characterId/heal', authMiddleware, healCharacter);
 
 export default router;

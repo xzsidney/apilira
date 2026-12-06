@@ -376,6 +376,16 @@ export const startCombatSession = async (req: Request, res: Response) => {
     const { attributes, skills, disciplines } = extractSheetMaps(character);
     const clanName = (character as any).DefinitionClan?.name || 'Brujah';
 
+    const isTraining = contextType === 'TRAINING';
+    const maxHp = Math.max(4, Number(character.healthMax || 4));
+    const totalDmg = Number(character.healthDamageSuperficial || 0) + Number(character.healthDamageAggravated || 0);
+
+    if (!isTraining && totalDmg >= maxHp) {
+      return res.status(403).json({
+        error: 'Você está gravemente ferido (Vitalidade esgotada) e não pode combater. Retorne ao Refúgio para se curar ou procure um médico.',
+      });
+    }
+
     const session = await CharacterCombatSession.create({
       characterVampireId: characterId,
       contextType,
@@ -384,15 +394,8 @@ export const startCombatSession = async (req: Request, res: Response) => {
       status: 'ACTIVE',
     });
 
-    // Garante que o jogador tenha pelo menos 2 caixas saudáveis ao entrar na Arena (ou vida cheia no Treino)
-    const isTraining = contextType === 'TRAINING';
-    const maxHp = Math.max(4, Number(character.healthMax || 4));
-    let startSup = isTraining ? 0 : Number(character.healthDamageSuperficial || 0);
-    let startAgg = isTraining ? 0 : Number(character.healthDamageAggravated || 0);
-    if (startSup + startAgg >= maxHp - 1) {
-      startAgg = Math.min(startAgg, Math.max(0, maxHp - 2));
-      startSup = Math.min(startSup, Math.max(0, maxHp - 2 - startAgg));
-    }
+    const startSup = isTraining ? 0 : Number(character.healthDamageSuperficial || 0);
+    const startAgg = isTraining ? 0 : Number(character.healthDamageAggravated || 0);
 
     return res.status(201).json({
       combatSessionId: session.id,
