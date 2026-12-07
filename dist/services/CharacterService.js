@@ -113,9 +113,18 @@ class CharacterService {
                 await charSkill.save();
             }
         }
-        // DROP DE EQUIPAMENTO / ITEM
-        if (impact.equipmentDropId) {
-            const defEquip = await models_1.DefinitionEquipment.findByPk(impact.equipmentDropId);
+        // DROP DE EQUIPAMENTO / ITEM (suporta 1 ID ou lista equipmentDropIds)
+        const dropIds = [];
+        if (impact.equipmentDropId)
+            dropIds.push(impact.equipmentDropId);
+        if (Array.isArray(impact.equipmentDropIds)) {
+            for (const id of impact.equipmentDropIds) {
+                if (id)
+                    dropIds.push(id);
+            }
+        }
+        for (const dropId of dropIds) {
+            const defEquip = await models_1.DefinitionEquipment.findByPk(dropId);
             if (defEquip) {
                 const [charEquip, created] = await models_1.CharacterVampireEquipment.findOrCreate({
                     where: { characterVampireId: character.id, definitionEquipmentId: defEquip.id },

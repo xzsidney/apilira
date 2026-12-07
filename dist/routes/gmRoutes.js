@@ -97,4 +97,13 @@ router.delete("/world-director/rules/:id", WorldDirectorController_1.gmDeleteRul
 router.get("/world-director/districts", WorldDirectorController_1.gmListDistrictsState);
 router.put("/world-director/districts/:districtId", WorldDirectorController_1.gmUpdateDistrictState);
 router.post("/world-director/maintenance", WorldDirectorController_1.gmRunMaintenance);
+// ==================== ARENAS MODULARES & SPRITES (GM) ====================
+const GmArenaController_1 = require("../controllers/GmArenaController");
+router.get("/arenas/assets", GmArenaController_1.listArenaAssets);
+router.get("/arenas", GmArenaController_1.listArenas);
+router.post("/arenas", GmArenaController_1.createArena);
+router.put("/arenas/:id", GmArenaController_1.updateArena);
+router.delete("/arenas/:id", GmArenaController_1.deleteArena);
+router.patch("/arenas/bind", GmArenaController_1.bindArenaToTarget);
+router.patch("/arenas/npc/:species/:id/sprite", GmArenaController_1.updateNpcCombatSprite);
 exports.default = router;

@@ -476,6 +476,22 @@ async function resolveNpcEnemyFromDatabase(enemyId, speciesHint) {
     ]);
     return results.find(Boolean) || null;
 }
+function parseEnemiesList(raw) {
+    if (!raw)
+        return [];
+    if (Array.isArray(raw))
+        return raw;
+    if (typeof raw === 'string') {
+        try {
+            const parsed = JSON.parse(raw);
+            return Array.isArray(parsed) ? parsed : [];
+        }
+        catch {
+            return [];
+        }
+    }
+    return [];
+}
 const startCombatSession = async (req, res) => {
     try {
         const { characterId, contextType = 'AFK_MISSION', contextRefId = null, enemiesOverride = null, } = req.body;
@@ -499,8 +515,9 @@ const startCombatSession = async (req, res) => {
             .map((r) => r.skill)
             .filter(Boolean)
             .slice(0, 3);
-        let enemies = Array.isArray(enemiesOverride) ? enemiesOverride : [];
+        let enemies = parseEnemiesList(enemiesOverride);
         let backdropUrl = null;
+        let resolvedArenaId = null;
         let fallbackLocationId = character.currentLocationId || null;
         if (contextType === 'AFK_MISSION' && contextRefId) {
             const activeMission = await models_1.CharacterActiveMission.findByPk(contextRefId);
@@ -515,10 +532,13 @@ const startCombatSession = async (req, res) => {
                 if (mission?.locationId) {
                     fallbackLocationId = mission.locationId;
                 }
-                const combatAction = actions.find((a) => Array.isArray(a.combatEnemiesJson) && a.combatEnemiesJson.length > 0);
+                const combatAction = actions.find((a) => parseEnemiesList(a.combatEnemiesJson).length > 0);
                 if (combatAction) {
                     if (enemies.length === 0) {
-                        enemies = combatAction.combatEnemiesJson;
+                        enemies = parseEnemiesList(combatAction.combatEnemiesJson);
+                    }
+                    if (combatAction.arenaId) {
+                        resolvedArenaId = combatAction.arenaId;
                     }
                     if (combatAction.arenaBackdropUrl) {
                         backdropUrl = combatAction.arenaBackdropUrl;
@@ -529,20 +549,49 @@ const startCombatSession = async (req, res) => {
         else if (contextType === 'CHRONICLE_NODE' && contextRefId) {
             const choice = await models_1.DefinitionStoryChoice.findByPk(contextRefId);
             if (choice) {
-                if (enemies.length === 0 && Array.isArray(choice.combatEnemiesJson)) {
-                    enemies = choice.combatEnemiesJson;
+                const choiceEnemies = parseEnemiesList(choice.combatEnemiesJson);
+                if (enemies.length === 0 && choiceEnemies.length > 0) {
+                    enemies = choiceEnemies;
+                }
+                if (choice.arenaId) {
+                    resolvedArenaId = choice.arenaId;
                 }
                 if (choice.arenaBackdropUrl) {
                     backdropUrl = choice.arenaBackdropUrl;
                 }
             }
         }
-        if (!backdropUrl && fallbackLocationId) {
+        if (fallbackLocationId) {
             const loc = await models_1.DefinitionLocation.findByPk(fallbackLocationId, {
-                attributes: ['id', 'arenaBackdropUrl'],
+                attributes: ['id', 'arenaId', 'arenaBackdropUrl'],
             });
-            if (loc?.arenaBackdropUrl) {
+            if (!resolvedArenaId && loc?.arenaId) {
+                resolvedArenaId = loc.arenaId;
+            }
+            if (!backdropUrl && loc?.arenaBackdropUrl) {
                 backdropUrl = loc.arenaBackdropUrl;
+            }
+        }
+        let resolvedArena = null;
+        if (resolvedArenaId) {
+            const arenaRow = await models_1.DefinitionArena.findByPk(resolvedArenaId);
+            if (arenaRow) {
+                backdropUrl = arenaRow.backdropUrl || backdropUrl;
+                resolvedArena = {
+                    id: arenaRow.id,
+                    slug: arenaRow.slug,
+                    name: arenaRow.name,
+                    backdropUrl: arenaRow.backdropUrl,
+                    floorUrl: arenaRow.floorUrl || null,
+                    backdropTranslateY: Number(arenaRow.backdropTranslateY ?? -25),
+                    floorTranslateY: Number(arenaRow.floorTranslateY ?? 1),
+                    playerLeftPct: Number(arenaRow.playerLeftPct ?? 28),
+                    playerBottomPct: Number(arenaRow.playerBottomPct ?? 26),
+                    playerScale: Number(arenaRow.playerScale ?? 1.42),
+                    enemyLeftPct: Number(arenaRow.enemyLeftPct ?? 72),
+                    enemyBottomPct: Number(arenaRow.enemyBottomPct ?? 28),
+                    enemyScale: Number(arenaRow.enemyScale ?? 1.32),
+                };
             }
         }
         if (enemies.length === 0) {
@@ -651,6 +700,7 @@ const startCombatSession = async (req, res) => {
             contextType,
             contextRefId,
             backdropUrl: backdropUrl || null,
+            arena: resolvedArena,
             player: {
                 id: character.id,
                 name: character.name,

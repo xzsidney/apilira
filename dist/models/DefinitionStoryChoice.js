@@ -80,6 +80,13 @@ DefinitionStoryChoice.init({
         allowNull: true,
         field: 'arena_backdrop_url',
     },
+    arenaId: {
+        type: sequelize_1.DataTypes.STRING(36),
+        allowNull: true,
+        field: 'arena_id',
+        references: { model: 'definition_arenas', key: 'id' },
+        onDelete: 'SET NULL',
+    },
 }, {
     sequelize: database_1.default,
     modelName: 'DefinitionStoryChoice',

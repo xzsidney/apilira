@@ -27,8 +27,10 @@ async function seedDistrictFeedingMissions() {
     await models_1.sequelize.authenticate();
     console.log('🔌 Conectado ao banco de dados.');
     await ensureAdditiveSchema();
+    const districtArg = process.argv.find((a) => a.startsWith('--district='));
+    const targetDistrict = districtArg ? districtArg.split('=')[1]?.trim() : undefined;
     const districts = await models_1.DefinitionLocation.findAll({
-        where: { level: 3 },
+        where: targetDistrict ? { level: 3, name: targetDistrict } : { level: 3 },
         order: [['name', 'ASC']],
     });
     console.log(`🗺️ Encontrados ${districts.length} bairros (level 3).`);

@@ -66,6 +66,13 @@ function initDefinitionMissionIdleAction(sequelize) {
             allowNull: true,
             field: 'arena_backdrop_url',
         },
+        arenaId: {
+            type: sequelize_1.DataTypes.STRING(36),
+            allowNull: true,
+            field: 'arena_id',
+            references: { model: 'definition_arenas', key: 'id' },
+            onDelete: 'SET NULL',
+        },
     }, {
         sequelize,
         tableName: 'definition_mission_idle_actions',

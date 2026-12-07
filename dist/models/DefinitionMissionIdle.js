@@ -16,7 +16,7 @@ DefinitionMissionIdle.init({
     userId: {
         type: sequelize_1.DataTypes.STRING(36),
         allowNull: true,
-        references: { model: 'User', key: 'id' },
+        references: { model: 'users', key: 'id' },
     },
     locationId: {
         type: sequelize_1.DataTypes.STRING(36),

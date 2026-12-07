@@ -269,6 +269,7 @@ const getActiveMission = async (req, res) => {
                             pool: rawStep.pool,
                             status: 'COMPLETED',
                             passed: rawStep.passed,
+                            difficulty: rawStep.difficulty ?? 6,
                             rolls: rawStep.rolls,
                             successes: rawStep.successes,
                             narrative: rawStep.narrative,
@@ -287,6 +288,7 @@ const getActiveMission = async (req, res) => {
                             actionName: rawStep.actionName,
                             pool: rawStep.pool,
                             status: 'IN_PROGRESS',
+                            difficulty: rawStep.difficulty ?? 6,
                             narrative: 'O vampiro está atuando nas sombras desta etapa... Avaliando instintos e perícias.',
                             entityType: rawStep.entityType,
                             buildingLabel: rawStep.buildingLabel,
@@ -320,7 +322,16 @@ const getActiveMission = async (req, res) => {
                 responseMission.pendingCombat = Boolean(combatStep && !fullReport.combatResolved);
                 responseMission.combatResolved = Boolean(fullReport.combatResolved);
                 responseMission.combatOutcome = fullReport.combatOutcome || null;
-                responseMission.combatEnemies = combatStep?.combatEnemiesJson || null;
+                let parsedEnemies = combatStep?.combatEnemiesJson || null;
+                if (typeof parsedEnemies === 'string') {
+                    try {
+                        parsedEnemies = JSON.parse(parsedEnemies);
+                    }
+                    catch {
+                        parsedEnemies = null;
+                    }
+                }
+                responseMission.combatEnemies = Array.isArray(parsedEnemies) ? parsedEnemies : null;
                 if (isExpired) {
                     responseMission.readyToResolve = !responseMission.pendingCombat;
                 }
@@ -612,7 +623,19 @@ const startMission = async (req, res) => {
                 buildingLabel: inferred.buildingLabel,
                 dialogueSnippet: inferred.dialogueSnippet,
                 triggerCombatOn: action.triggerCombatOn || 'NONE',
-                combatEnemiesJson: action.combatEnemiesJson || null,
+                combatEnemiesJson: (() => {
+                    if (!action.combatEnemiesJson)
+                        return null;
+                    if (typeof action.combatEnemiesJson === 'string') {
+                        try {
+                            return JSON.parse(action.combatEnemiesJson);
+                        }
+                        catch {
+                            return null;
+                        }
+                    }
+                    return action.combatEnemiesJson;
+                })(),
             };
             report.steps.push(stepLog);
             if (!stepPassed) {
@@ -798,6 +821,8 @@ const resolveMission = async (req, res) => {
                 impact.money = Number(rewards.money);
             if (rewards.equipmentDropId)
                 impact.equipmentDropId = rewards.equipmentDropId;
+            if (Array.isArray(rewards.equipmentDropIds))
+                impact.equipmentDropIds = rewards.equipmentDropIds;
             if (rewards.attributeBonus?.name && rewards.attributeBonus?.value)
                 impact.attributeBonus = rewards.attributeBonus;
             if (rewards.skillBonus?.name && rewards.skillBonus?.value)
