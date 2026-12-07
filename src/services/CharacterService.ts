@@ -21,6 +21,7 @@ export interface ImpactData {
   stains?: number;
   money?: number;
   equipmentDropId?: string;
+  equipmentDropIds?: string[];
   lostEquipmentId?: string;
   attributeBonus?: { name: string; value: number };
   skillBonus?: { name: string; value: number };
@@ -135,9 +136,17 @@ export class CharacterService {
       }
     }
 
-    // DROP DE EQUIPAMENTO / ITEM
-    if (impact.equipmentDropId) {
-      const defEquip = await DefinitionEquipment.findByPk(impact.equipmentDropId);
+    // DROP DE EQUIPAMENTO / ITEM (suporta 1 ID ou lista equipmentDropIds)
+    const dropIds: string[] = [];
+    if (impact.equipmentDropId) dropIds.push(impact.equipmentDropId);
+    if (Array.isArray(impact.equipmentDropIds)) {
+      for (const id of impact.equipmentDropIds) {
+        if (id) dropIds.push(id);
+      }
+    }
+
+    for (const dropId of dropIds) {
+      const defEquip = await DefinitionEquipment.findByPk(dropId);
       if (defEquip) {
         const [charEquip, created] = await CharacterVampireEquipment.findOrCreate({
           where: { characterVampireId: character.id, definitionEquipmentId: defEquip.id },

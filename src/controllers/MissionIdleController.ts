@@ -881,6 +881,7 @@ export const resolveMission = async (req: Request, res: Response) => {
       if (rewards.humanity) impact.humanity = Number(rewards.humanity);
       if (rewards.money) impact.money = Number(rewards.money);
       if (rewards.equipmentDropId) impact.equipmentDropId = rewards.equipmentDropId;
+      if (Array.isArray(rewards.equipmentDropIds)) impact.equipmentDropIds = rewards.equipmentDropIds;
       if (rewards.attributeBonus?.name && rewards.attributeBonus?.value) impact.attributeBonus = rewards.attributeBonus;
       if (rewards.skillBonus?.name && rewards.skillBonus?.value) impact.skillBonus = rewards.skillBonus;
 
