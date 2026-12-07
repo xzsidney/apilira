@@ -355,7 +355,11 @@ export const getActiveMission = async (req: Request, res: Response) => {
         responseMission.pendingCombat = Boolean(combatStep && !fullReport.combatResolved);
         responseMission.combatResolved = Boolean(fullReport.combatResolved);
         responseMission.combatOutcome = fullReport.combatOutcome || null;
-        responseMission.combatEnemies = combatStep?.combatEnemiesJson || null;
+        let parsedEnemies = combatStep?.combatEnemiesJson || null;
+        if (typeof parsedEnemies === 'string') {
+          try { parsedEnemies = JSON.parse(parsedEnemies); } catch { parsedEnemies = null; }
+        }
+        responseMission.combatEnemies = Array.isArray(parsedEnemies) ? parsedEnemies : null;
 
         if (isExpired) {
           responseMission.readyToResolve = !responseMission.pendingCombat;
@@ -684,7 +688,13 @@ export const startMission = async (req: Request, res: Response) => {
         buildingLabel: inferred.buildingLabel,
         dialogueSnippet: inferred.dialogueSnippet,
         triggerCombatOn: action.triggerCombatOn || 'NONE',
-        combatEnemiesJson: action.combatEnemiesJson || null,
+        combatEnemiesJson: (() => {
+          if (!action.combatEnemiesJson) return null;
+          if (typeof action.combatEnemiesJson === 'string') {
+            try { return JSON.parse(action.combatEnemiesJson); } catch { return null; }
+          }
+          return action.combatEnemiesJson;
+        })(),
       };
 
       report.steps.push(stepLog);

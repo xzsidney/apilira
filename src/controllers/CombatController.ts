@@ -573,6 +573,20 @@ async function resolveNpcEnemyFromDatabase(enemyId: string, speciesHint?: string
   return results.find(Boolean) || null;
 }
 
+function parseEnemiesList(raw: unknown): any[] {
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
 export const startCombatSession = async (req: AuthenticatedRequest, res: Response) => {
   try {
     const {
@@ -607,7 +621,7 @@ export const startCombatSession = async (req: AuthenticatedRequest, res: Respons
       .filter(Boolean)
       .slice(0, 3);
 
-    let enemies: any[] = Array.isArray(enemiesOverride) ? enemiesOverride : [];
+    let enemies: any[] = parseEnemiesList(enemiesOverride);
     let backdropUrl: string | null = null;
     let fallbackLocationId: string | null = character.currentLocationId || null;
 
@@ -624,10 +638,10 @@ export const startCombatSession = async (req: AuthenticatedRequest, res: Respons
         if (mission?.locationId) {
           fallbackLocationId = mission.locationId;
         }
-        const combatAction = actions.find((a) => Array.isArray(a.combatEnemiesJson) && a.combatEnemiesJson.length > 0);
+        const combatAction = actions.find((a) => parseEnemiesList(a.combatEnemiesJson).length > 0);
         if (combatAction) {
           if (enemies.length === 0) {
-            enemies = combatAction.combatEnemiesJson;
+            enemies = parseEnemiesList(combatAction.combatEnemiesJson);
           }
           if (combatAction.arenaBackdropUrl) {
             backdropUrl = combatAction.arenaBackdropUrl;
@@ -637,8 +651,9 @@ export const startCombatSession = async (req: AuthenticatedRequest, res: Respons
     } else if (contextType === 'CHRONICLE_NODE' && contextRefId) {
       const choice = await DefinitionStoryChoice.findByPk(contextRefId);
       if (choice) {
-        if (enemies.length === 0 && Array.isArray(choice.combatEnemiesJson)) {
-          enemies = choice.combatEnemiesJson;
+        const choiceEnemies = parseEnemiesList(choice.combatEnemiesJson);
+        if (enemies.length === 0 && choiceEnemies.length > 0) {
+          enemies = choiceEnemies;
         }
         if (choice.arenaBackdropUrl) {
           backdropUrl = choice.arenaBackdropUrl;
