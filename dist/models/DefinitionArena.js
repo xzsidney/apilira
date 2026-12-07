@@ -86,6 +86,18 @@ DefinitionArena.init({
         defaultValue: 1.32,
         field: 'enemy_scale',
     },
+    playerFlipX: {
+        type: sequelize_1.DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false,
+        field: 'player_flip_x',
+    },
+    enemyFlipX: {
+        type: sequelize_1.DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: true,
+        field: 'enemy_flip_x',
+    },
     isActive: {
         type: sequelize_1.DataTypes.BOOLEAN,
         allowNull: false,

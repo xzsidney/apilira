@@ -64,6 +64,8 @@ async function run() {
       \`enemy_left_pct\` DECIMAL(5,2) NOT NULL DEFAULT 72.00,
       \`enemy_bottom_pct\` DECIMAL(5,2) NOT NULL DEFAULT 28.00,
       \`enemy_scale\` DECIMAL(4,2) NOT NULL DEFAULT 1.32,
+      \`player_flip_x\` TINYINT(1) NOT NULL DEFAULT 0,
+      \`enemy_flip_x\` TINYINT(1) NOT NULL DEFAULT 1,
       \`is_active\` TINYINT(1) NOT NULL DEFAULT 1,
       \`created_at\` DATETIME NOT NULL,
       \`updated_at\` DATETIME NOT NULL,
@@ -74,7 +76,25 @@ async function run() {
   `);
   console.log('[OK] Tabela definition_arenas garantida.');
 
-  // 2. Adiciona arena_id nas tabelas de destino
+  // 2. Garante player_flip_x e enemy_flip_x em definition_arenas existentes
+  for (const [colName, defVal] of [
+    ['player_flip_x', 0],
+    ['enemy_flip_x', 1],
+  ] as const) {
+    const flipCols = await sequelize.query<{ COLUMN_NAME: string }>(
+      `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'definition_arenas' AND COLUMN_NAME = :colName LIMIT 1`,
+      { replacements: { colName }, type: QueryTypes.SELECT }
+    );
+    if (flipCols.length === 0) {
+      await sequelize.query(
+        `ALTER TABLE \`definition_arenas\` ADD COLUMN \`${colName}\` TINYINT(1) NOT NULL DEFAULT ${defVal}`
+      );
+      console.log(`[OK] Coluna ${colName} adicionada em definition_arenas`);
+    }
+  }
+
+  // 3. Adiciona arena_id nas tabelas de destino
   await ensureArenaIdColumn('definition_locations', 'idx_dl_arena_id');
   await ensureArenaIdColumn('definition_mission_idle_actions', 'idx_dmia_arena_id');
   await ensureArenaIdColumn('definition_story_choices', 'idx_dsc_arena_id');

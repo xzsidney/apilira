@@ -16,6 +16,8 @@ export interface DefinitionArenaAttributes {
   enemyLeftPct: number;
   enemyBottomPct: number;
   enemyScale: number;
+  playerFlipX: boolean;
+  enemyFlipX: boolean;
   isActive: boolean;
   createdAt?: Date;
   updatedAt?: Date;
@@ -35,6 +37,8 @@ export interface DefinitionArenaCreationAttributes
     | 'enemyLeftPct'
     | 'enemyBottomPct'
     | 'enemyScale'
+    | 'playerFlipX'
+    | 'enemyFlipX'
     | 'isActive'
   > {}
 
@@ -56,6 +60,8 @@ export class DefinitionArena
   declare enemyLeftPct: number;
   declare enemyBottomPct: number;
   declare enemyScale: number;
+  declare playerFlipX: boolean;
+  declare enemyFlipX: boolean;
   declare isActive: boolean;
   declare readonly createdAt: Date;
   declare readonly updatedAt: Date;
@@ -138,6 +144,18 @@ DefinitionArena.init(
       allowNull: false,
       defaultValue: 1.32,
       field: 'enemy_scale',
+    },
+    playerFlipX: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+      field: 'player_flip_x',
+    },
+    enemyFlipX: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: true,
+      field: 'enemy_flip_x',
     },
     isActive: {
       type: DataTypes.BOOLEAN,

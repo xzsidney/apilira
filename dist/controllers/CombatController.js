@@ -591,6 +591,8 @@ const startCombatSession = async (req, res) => {
                     enemyLeftPct: Number(arenaRow.enemyLeftPct ?? 72),
                     enemyBottomPct: Number(arenaRow.enemyBottomPct ?? 28),
                     enemyScale: Number(arenaRow.enemyScale ?? 1.32),
+                    playerFlipX: Boolean(arenaRow.playerFlipX ?? false),
+                    enemyFlipX: Boolean(arenaRow.enemyFlipX ?? true),
                 };
             }
         }

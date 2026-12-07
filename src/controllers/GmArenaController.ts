@@ -49,6 +49,8 @@ const arenaPayloadSchema = z.object({
   enemyLeftPct: z.coerce.number().min(10).max(95).default(72),
   enemyBottomPct: z.coerce.number().min(0).max(70).default(28),
   enemyScale: z.coerce.number().min(0.5).max(2.5).default(1.32),
+  playerFlipX: z.boolean().optional().default(false),
+  enemyFlipX: z.boolean().optional().default(true),
   isActive: z.boolean().optional().default(true),
 });
 
@@ -167,6 +169,8 @@ export const createArena = async (req: AuthenticatedRequest, res: Response) => {
       enemyLeftPct: data.enemyLeftPct,
       enemyBottomPct: data.enemyBottomPct,
       enemyScale: data.enemyScale,
+      playerFlipX: data.playerFlipX,
+      enemyFlipX: data.enemyFlipX,
       isActive: data.isActive,
     });
 
@@ -213,6 +217,8 @@ export const updateArena = async (req: AuthenticatedRequest, res: Response) => {
     arena.enemyLeftPct = data.enemyLeftPct;
     arena.enemyBottomPct = data.enemyBottomPct;
     arena.enemyScale = data.enemyScale;
+    arena.playerFlipX = data.playerFlipX;
+    arena.enemyFlipX = data.enemyFlipX;
     arena.isActive = data.isActive;
     await arena.save();
 
