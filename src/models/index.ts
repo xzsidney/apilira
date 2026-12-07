@@ -83,6 +83,7 @@ import CharacterStatusTag from './CharacterStatusTag';
 import DefinitionAction from './DefinitionAction';
 import DefinitionCombatSkill from './DefinitionCombatSkill';
 import DefinitionArena from './DefinitionArena';
+import DefinitionArenaNpc from './DefinitionArenaNpc';
 import CharacterCombatSkill from './CharacterCombatSkill';
 import CharacterCombatSession from './CharacterCombatSession';
 
@@ -138,6 +139,10 @@ DefinitionDisciplinePower.belongsTo(DefinitionDiscipline, { foreignKey: 'definit
 // --- Creation Packages Associations ---
 CreationPackage.hasMany(CreationPackageItem, { foreignKey: 'packageId' });
 CreationPackageItem.belongsTo(CreationPackage, { foreignKey: 'packageId' });
+
+// --- Arena NPCs Associations ---
+DefinitionArena.hasMany(DefinitionArenaNpc, { as: 'npcs', foreignKey: 'arenaId', onDelete: 'CASCADE' });
+DefinitionArenaNpc.belongsTo(DefinitionArena, { as: 'arena', foreignKey: 'arenaId' });
 
 // --- CharacterVampire Associations ---
 User.hasMany(CharacterVampire, { foreignKey: 'userId' });
@@ -462,6 +467,7 @@ export {
   DefinitionAction,
   DefinitionCombatSkill,
   DefinitionArena,
+  DefinitionArenaNpc,
   CharacterCombatSkill,
   CharacterCombatSession
 };
