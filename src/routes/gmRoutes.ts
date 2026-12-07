@@ -164,5 +164,24 @@ router.get("/world-director/districts", gmListDistrictsState);
 router.put("/world-director/districts/:districtId", gmUpdateDistrictState);
 router.post("/world-director/maintenance", gmRunMaintenance);
 
+// ==================== ARENAS MODULARES & SPRITES (GM) ====================
+import {
+  listArenaAssets,
+  listArenas,
+  createArena,
+  updateArena,
+  deleteArena,
+  bindArenaToTarget,
+  updateNpcCombatSprite,
+} from "../controllers/GmArenaController";
+
+router.get("/arenas/assets", listArenaAssets);
+router.get("/arenas", listArenas);
+router.post("/arenas", createArena);
+router.put("/arenas/:id", updateArena);
+router.delete("/arenas/:id", deleteArena);
+router.patch("/arenas/bind", bindArenaToTarget);
+router.patch("/arenas/npc/:species/:id/sprite", updateNpcCombatSprite);
+
 export default router;
 

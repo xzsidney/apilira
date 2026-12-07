@@ -40,7 +40,7 @@ function initDefinitionMeritFlaw(sequelize) {
         },
     }, {
         sequelize,
-        tableName: 'DefinitionMeritFlaw',
+        tableName: 'definition_merits_flaws',
         freezeTableName: true,
         timestamps: true,
     });

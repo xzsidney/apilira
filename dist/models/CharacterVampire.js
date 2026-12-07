@@ -16,7 +16,7 @@ function initCharacterVampire(sequelize) {
         userId: {
             type: sequelize_1.DataTypes.STRING(36),
             allowNull: true,
-            references: { model: 'User', key: 'id' },
+            references: { model: 'users', key: 'id' },
             onDelete: 'CASCADE',
         },
         isNpc: {
@@ -27,25 +27,25 @@ function initCharacterVampire(sequelize) {
         clanId: {
             type: sequelize_1.DataTypes.STRING(36),
             allowNull: true,
-            references: { model: 'DefinitionClan', key: 'id' },
+            references: { model: 'definition_clans', key: 'id' },
             onDelete: 'SET NULL',
         },
         predatorId: {
             type: sequelize_1.DataTypes.STRING(36),
             allowNull: true,
-            references: { model: 'DefinitionPredator', key: 'id' },
+            references: { model: 'definition_predators', key: 'id' },
             onDelete: 'SET NULL',
         },
         resonanceId: {
             type: sequelize_1.DataTypes.STRING(36),
             allowNull: true,
-            references: { model: 'DefinitionResonance', key: 'id' },
+            references: { model: 'definition_resonances', key: 'id' },
             onDelete: 'SET NULL',
         },
         bloodPotencyId: {
             type: sequelize_1.DataTypes.STRING(36),
             allowNull: true,
-            references: { model: 'DefinitionBloodPotency', key: 'id' },
+            references: { model: 'definition_blood_potencies', key: 'id' },
             onDelete: 'SET NULL',
         },
         name: { type: sequelize_1.DataTypes.STRING, allowNull: false },
@@ -97,7 +97,7 @@ function initCharacterVampire(sequelize) {
         lastNightCycleDate: { type: sequelize_1.DataTypes.DATE, allowNull: false, defaultValue: sequelize_1.DataTypes.NOW },
     }, {
         sequelize,
-        tableName: 'CharacterVampire',
+        tableName: 'character_vampires',
         freezeTableName: true,
         timestamps: true,
     });

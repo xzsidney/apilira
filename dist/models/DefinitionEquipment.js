@@ -68,7 +68,7 @@ function initDefinitionEquipment(sequelize) {
         },
     }, {
         sequelize,
-        tableName: 'DefinitionEquipment',
+        tableName: 'definition_equipments',
         freezeTableName: true,
         timestamps: true,
     });

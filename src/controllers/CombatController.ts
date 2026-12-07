@@ -18,6 +18,7 @@ import {
   CharacterVampireSkill,
   CharacterWerewolf,
   DefinitionAttribute,
+  DefinitionArena,
   DefinitionClan,
   DefinitionCombatSkill,
   DefinitionDiscipline,
@@ -623,6 +624,7 @@ export const startCombatSession = async (req: AuthenticatedRequest, res: Respons
 
     let enemies: any[] = parseEnemiesList(enemiesOverride);
     let backdropUrl: string | null = null;
+    let resolvedArenaId: string | null = null;
     let fallbackLocationId: string | null = character.currentLocationId || null;
 
     if (contextType === 'AFK_MISSION' && contextRefId) {
@@ -643,6 +645,9 @@ export const startCombatSession = async (req: AuthenticatedRequest, res: Respons
           if (enemies.length === 0) {
             enemies = parseEnemiesList(combatAction.combatEnemiesJson);
           }
+          if (combatAction.arenaId) {
+            resolvedArenaId = combatAction.arenaId;
+          }
           if (combatAction.arenaBackdropUrl) {
             backdropUrl = combatAction.arenaBackdropUrl;
           }
@@ -655,18 +660,47 @@ export const startCombatSession = async (req: AuthenticatedRequest, res: Respons
         if (enemies.length === 0 && choiceEnemies.length > 0) {
           enemies = choiceEnemies;
         }
+        if (choice.arenaId) {
+          resolvedArenaId = choice.arenaId;
+        }
         if (choice.arenaBackdropUrl) {
           backdropUrl = choice.arenaBackdropUrl;
         }
       }
     }
 
-    if (!backdropUrl && fallbackLocationId) {
+    if (fallbackLocationId) {
       const loc = await DefinitionLocation.findByPk(fallbackLocationId, {
-        attributes: ['id', 'arenaBackdropUrl'],
+        attributes: ['id', 'arenaId', 'arenaBackdropUrl'],
       });
-      if (loc?.arenaBackdropUrl) {
+      if (!resolvedArenaId && loc?.arenaId) {
+        resolvedArenaId = loc.arenaId;
+      }
+      if (!backdropUrl && loc?.arenaBackdropUrl) {
         backdropUrl = loc.arenaBackdropUrl;
+      }
+    }
+
+    let resolvedArena: any = null;
+    if (resolvedArenaId) {
+      const arenaRow = await DefinitionArena.findByPk(resolvedArenaId);
+      if (arenaRow) {
+        backdropUrl = arenaRow.backdropUrl || backdropUrl;
+        resolvedArena = {
+          id: arenaRow.id,
+          slug: arenaRow.slug,
+          name: arenaRow.name,
+          backdropUrl: arenaRow.backdropUrl,
+          floorUrl: arenaRow.floorUrl || null,
+          backdropTranslateY: Number(arenaRow.backdropTranslateY ?? -25),
+          floorTranslateY: Number(arenaRow.floorTranslateY ?? 1),
+          playerLeftPct: Number(arenaRow.playerLeftPct ?? 28),
+          playerBottomPct: Number(arenaRow.playerBottomPct ?? 26),
+          playerScale: Number(arenaRow.playerScale ?? 1.42),
+          enemyLeftPct: Number(arenaRow.enemyLeftPct ?? 72),
+          enemyBottomPct: Number(arenaRow.enemyBottomPct ?? 28),
+          enemyScale: Number(arenaRow.enemyScale ?? 1.32),
+        };
       }
     }
 
@@ -798,6 +832,7 @@ export const startCombatSession = async (req: AuthenticatedRequest, res: Respons
       contextType,
       contextRefId,
       backdropUrl: backdropUrl || null,
+      arena: resolvedArena,
       player: {
         id: character.id,
         name: character.name,

@@ -28,7 +28,7 @@ function initDefinitionBackground(sequelize) {
         },
     }, {
         sequelize,
-        tableName: 'DefinitionBackground',
+        tableName: 'definition_backgrounds',
         freezeTableName: true,
         timestamps: true,
     });

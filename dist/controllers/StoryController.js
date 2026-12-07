@@ -71,23 +71,58 @@ const listAdventures = async (req, res) => {
         const adventures = await models_1.DefinitionStoryAdventure.findAll({
             order: [['createdAt', 'ASC']]
         });
-        const enrichedAdventures = await Promise.all(adventures.map(async (adv) => {
+        if (adventures.length === 0) {
+            return res.status(200).json([]);
+        }
+        const adventureIds = adventures.map((a) => a.id);
+        // Query única agregada para contagem de nós por aventura (elimina N+1)
+        const nodeCountsRaw = await models_1.DefinitionStoryNode.findAll({
+            where: { adventureId: { [sequelize_1.Op.in]: adventureIds } },
+            attributes: ['adventureId', [(0, sequelize_1.fn)('COUNT', (0, sequelize_1.col)('id')), 'nodeCount']],
+            group: ['adventureId'],
+            raw: true,
+        });
+        const nodeCountMap = new Map(nodeCountsRaw.map((r) => [String(r.adventureId), Number(r.nodeCount || 0)]));
+        const progressMap = new Map();
+        const completionMap = new Map();
+        if (characterId && typeof characterId === 'string') {
+            const [progressList, completionCountsRaw] = await Promise.all([
+                models_1.CharacterStoryProgress.findAll({
+                    where: { characterId, adventureId: { [sequelize_1.Op.in]: adventureIds } },
+                    attributes: ['adventureId', 'currentNodeId'],
+                    raw: true,
+                }),
+                models_1.CharacterActivityLog.findAll({
+                    where: {
+                        characterId,
+                        activityType: 'STORY_ADVENTURE',
+                        referenceId: { [sequelize_1.Op.in]: adventureIds },
+                    },
+                    attributes: ['referenceId', [(0, sequelize_1.fn)('COUNT', (0, sequelize_1.col)('id')), 'cnt']],
+                    group: ['referenceId'],
+                    raw: true,
+                }),
+            ]);
+            for (const p of progressList) {
+                progressMap.set(String(p.adventureId), String(p.currentNodeId));
+            }
+            for (const c of completionCountsRaw) {
+                completionMap.set(String(c.referenceId), Number(c.cnt || 0));
+            }
+        }
+        const enrichedAdventures = adventures.map((adv) => {
             const advJson = adv.toJSON();
-            // Contagem de nós para estimar tamanho
-            const nodeCount = await models_1.DefinitionStoryNode.count({ where: { adventureId: adv.id } });
-            advJson.totalNodes = nodeCount;
+            advJson.totalNodes = nodeCountMap.get(String(adv.id)) || 0;
             if (characterId && typeof characterId === 'string') {
-                const progress = await models_1.CharacterStoryProgress.findOne({
-                    where: { characterId, adventureId: adv.id }
-                });
-                const completionCount = await CharacterService_1.CharacterService.getCompletionCount(characterId, 'STORY_ADVENTURE', adv.id);
-                advJson.hasActiveProgress = !!progress;
-                advJson.currentNodeId = progress ? progress.currentNodeId : null;
+                const currentNodeId = progressMap.get(String(adv.id)) || null;
+                const completionCount = completionMap.get(String(adv.id)) || 0;
+                advJson.hasActiveProgress = currentNodeId !== null;
+                advJson.currentNodeId = currentNodeId;
                 advJson.completionCount = completionCount;
                 advJson.isCompleted = completionCount > 0;
             }
             return advJson;
-        }));
+        });
         return res.status(200).json(enrichedAdventures);
     }
     catch (error) {

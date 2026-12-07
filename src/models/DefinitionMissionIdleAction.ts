@@ -14,6 +14,7 @@ export class DefinitionMissionIdleAction extends Model {
   declare triggerCombatOn: 'NONE' | 'ALWAYS' | 'ON_FAILURE';
   declare combatEnemiesJson: any | null;
   declare arenaBackdropUrl: string | null;
+  declare arenaId: string | null;
 }
 
 export function initDefinitionMissionIdleAction(sequelize: Sequelize) {
@@ -76,6 +77,13 @@ export function initDefinitionMissionIdleAction(sequelize: Sequelize) {
         type: DataTypes.STRING(500),
         allowNull: true,
         field: 'arena_backdrop_url',
+      },
+      arenaId: {
+        type: DataTypes.STRING(36),
+        allowNull: true,
+        field: 'arena_id',
+        references: { model: 'definition_arenas', key: 'id' },
+        onDelete: 'SET NULL',
       },
     },
     {

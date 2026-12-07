@@ -32,7 +32,7 @@ function initDefinitionResonance(sequelize) {
         },
     }, {
         sequelize,
-        tableName: 'DefinitionResonance',
+        tableName: 'definition_resonances',
         freezeTableName: true,
         timestamps: true,
     });

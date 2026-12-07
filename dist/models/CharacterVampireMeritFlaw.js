@@ -11,13 +11,13 @@ function initCharacterVampireMeritFlaw(sequelize) {
         characterVampireId: {
             type: sequelize_1.DataTypes.STRING(36),
             primaryKey: true,
-            references: { model: 'CharacterVampire', key: 'id' },
+            references: { model: 'character_vampires', key: 'id' },
             onDelete: 'CASCADE',
         },
         definitionMeritFlawId: {
             type: sequelize_1.DataTypes.STRING(36),
             primaryKey: true,
-            references: { model: 'DefinitionMeritFlaw', key: 'id' },
+            references: { model: 'definition_merits_flaws', key: 'id' },
             onDelete: 'CASCADE',
         },
         details: {
@@ -26,7 +26,7 @@ function initCharacterVampireMeritFlaw(sequelize) {
         },
     }, {
         sequelize,
-        tableName: 'CharacterVampireMeritFlaw',
+        tableName: 'character_vampire_merits_flaws',
         freezeTableName: true,
         timestamps: false,
     });

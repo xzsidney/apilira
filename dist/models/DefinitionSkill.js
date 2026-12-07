@@ -32,7 +32,7 @@ function initDefinitionSkill(sequelize) {
         },
     }, {
         sequelize,
-        tableName: 'DefinitionSkill',
+        tableName: 'definition_skills',
         freezeTableName: true,
         timestamps: true,
     });

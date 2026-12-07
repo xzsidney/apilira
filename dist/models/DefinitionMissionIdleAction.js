@@ -68,6 +68,7 @@ function initDefinitionMissionIdleAction(sequelize) {
         },
     }, {
         sequelize,
-        tableName: 'DefinitionMissionIdleAction',
+        tableName: 'definition_mission_idle_actions',
+        freezeTableName: true,
     });
 }

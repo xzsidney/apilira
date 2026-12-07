@@ -32,7 +32,7 @@ function initDefinitionAttribute(sequelize) {
         },
     }, {
         sequelize,
-        tableName: 'DefinitionAttribute',
+        tableName: 'definition_attributes',
         freezeTableName: true,
         timestamps: true,
     });

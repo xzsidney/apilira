@@ -17,7 +17,7 @@ function initCreationPackageItem(sequelize) {
             type: sequelize_1.DataTypes.STRING(36),
             allowNull: false,
             references: {
-                model: 'CreationPackage',
+                model: 'creation_packages',
                 key: 'id',
             },
             onDelete: 'CASCADE',
@@ -39,7 +39,7 @@ function initCreationPackageItem(sequelize) {
         },
     }, {
         sequelize,
-        tableName: 'CreationPackageItem',
+        tableName: 'creation_package_items',
         freezeTableName: true,
         timestamps: true,
     });

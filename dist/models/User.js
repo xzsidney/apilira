@@ -34,7 +34,7 @@ function initUser(sequelize) {
         },
     }, {
         sequelize,
-        tableName: 'User',
+        tableName: 'users',
         freezeTableName: true,
         timestamps: true,
     });

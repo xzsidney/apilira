@@ -27,7 +27,7 @@ function initCreationPackage(sequelize) {
         },
     }, {
         sequelize,
-        tableName: 'CreationPackage',
+        tableName: 'creation_packages',
         freezeTableName: true,
         timestamps: true,
     });

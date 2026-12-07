@@ -25,10 +25,10 @@ async function loadFullVampireForCombat(characterId) {
     return models_1.CharacterVampire.findByPk(characterId, {
         include: [
             { model: models_1.DefinitionClan },
-            { model: models_1.CharacterVampireAttribute, include: [{ model: models_1.DefinitionAttribute }] },
-            { model: models_1.CharacterVampireSkill, include: [{ model: models_1.DefinitionSkill }] },
-            { model: models_1.CharacterVampireDiscipline, include: [{ model: models_1.DefinitionDiscipline }] },
-            { model: models_1.CharacterVampireEquipment, include: [{ model: models_1.DefinitionEquipment }] },
+            { model: models_1.CharacterVampireAttribute, separate: true, include: [{ model: models_1.DefinitionAttribute }] },
+            { model: models_1.CharacterVampireSkill, separate: true, include: [{ model: models_1.DefinitionSkill }] },
+            { model: models_1.CharacterVampireDiscipline, separate: true, include: [{ model: models_1.DefinitionDiscipline }] },
+            { model: models_1.CharacterVampireEquipment, separate: true, include: [{ model: models_1.DefinitionEquipment }] },
         ],
     });
 }
@@ -79,20 +79,24 @@ function extractSheetMaps(character) {
     return { attributes, skills, disciplines };
 }
 async function ensureBasicSkillsUnlocked(characterId) {
-    const basicSkills = await models_1.DefinitionCombatSkill.findAll({
-        where: { isBasic: true },
-        order: [['createdAt', 'ASC']],
-    });
-    const existing = await models_1.CharacterCombatSkill.findAll({
-        where: { characterVampireId: characterId },
-    });
+    const [basicSkills, existing] = await Promise.all([
+        models_1.DefinitionCombatSkill.findAll({
+            where: { isBasic: true },
+            order: [['createdAt', 'ASC']],
+        }),
+        models_1.CharacterCombatSkill.findAll({
+            where: { characterVampireId: characterId },
+            order: [['createdAt', 'ASC']],
+        }),
+    ]);
     const existingIds = new Set(existing.map((e) => e.combatSkillId));
-    let hasAnyEquipped = existing.some((e) => e.isEquipped);
+    const hasAnyEquipped = existing.some((e) => e.isEquipped);
     let nextSlot = 1;
+    const toCreate = [];
     for (const basic of basicSkills) {
         if (!existingIds.has(basic.id)) {
             const equipNow = !hasAnyEquipped && nextSlot <= 3;
-            await models_1.CharacterCombatSkill.create({
+            toCreate.push({
                 characterVampireId: characterId,
                 combatSkillId: basic.id,
                 isEquipped: equipNow,
@@ -100,15 +104,12 @@ async function ensureBasicSkillsUnlocked(characterId) {
             });
         }
     }
+    if (toCreate.length > 0) {
+        await models_1.CharacterCombatSkill.bulkCreate(toCreate);
+    }
     if (!hasAnyEquipped && existing.length > 0) {
-        const refreshed = await models_1.CharacterCombatSkill.findAll({
-            where: { characterVampireId: characterId },
-            order: [['createdAt', 'ASC']],
-            limit: 3,
-        });
-        for (let i = 0; i < refreshed.length; i++) {
-            await refreshed[i].update({ isEquipped: true, slotOrder: i + 1 });
-        }
+        const toEquip = existing.slice(0, 3);
+        await Promise.all(toEquip.map((row, idx) => row.update({ isEquipped: true, slotOrder: idx + 1 })));
     }
 }
 const getCharacterCombatSkills = async (req, res) => {
@@ -235,27 +236,58 @@ const unlockCombatSkill = async (req, res) => {
                 error: `XP insuficiente. Necessário ${cost} XP (disponível: ${xpAvailable} XP).`,
             });
         }
-        if (cost > 0) {
-            character.experienceSpent = Number(character.experienceSpent || 0) + cost;
-            await character.save();
-        }
-        const equippedCount = await models_1.CharacterCombatSkill.count({
-            where: { characterVampireId: characterId, isEquipped: true },
-        });
-        const autoEquip = equippedCount < 3;
-        const created = await models_1.CharacterCombatSkill.create({
-            characterVampireId: characterId,
-            combatSkillId,
-            isEquipped: autoEquip,
-            slotOrder: autoEquip ? equippedCount + 1 : null,
+        const created = await db_1.default.transaction(async (t) => {
+            const lockedChar = await models_1.CharacterVampire.findByPk(characterId, {
+                transaction: t,
+                lock: t.LOCK.UPDATE,
+            });
+            if (!lockedChar) {
+                throw new Error('CHAR_NOT_FOUND');
+            }
+            const duplicate = await models_1.CharacterCombatSkill.findOne({
+                where: { characterVampireId: characterId, combatSkillId },
+                transaction: t,
+                lock: t.LOCK.UPDATE,
+            });
+            if (duplicate) {
+                throw new Error('ALREADY_UNLOCKED');
+            }
+            const currentXpAvail = Number(lockedChar.experienceTotal || 0) - Number(lockedChar.experienceSpent || 0);
+            if (currentXpAvail < cost) {
+                throw new Error('INSUFFICIENT_XP');
+            }
+            if (cost > 0) {
+                lockedChar.experienceSpent = Number(lockedChar.experienceSpent || 0) + cost;
+                await lockedChar.save({ transaction: t });
+            }
+            const equippedCount = await models_1.CharacterCombatSkill.count({
+                where: { characterVampireId: characterId, isEquipped: true },
+                transaction: t,
+            });
+            const autoEquip = equippedCount < 3;
+            return models_1.CharacterCombatSkill.create({
+                characterVampireId: characterId,
+                combatSkillId,
+                isEquipped: autoEquip,
+                slotOrder: autoEquip ? equippedCount + 1 : null,
+            }, { transaction: t });
         });
         return res.status(201).json({
             success: true,
             unlockedSkill: created,
-            experienceAvailable: Number(character.experienceTotal || 0) - Number(character.experienceSpent || 0),
+            experienceAvailable: Math.max(0, xpAvailable - cost),
         });
     }
     catch (error) {
+        if (error?.message === 'CHAR_NOT_FOUND') {
+            return res.status(404).json({ error: 'Personagem não encontrado.' });
+        }
+        if (error?.message === 'ALREADY_UNLOCKED') {
+            return res.status(400).json({ error: 'Skill já desbloqueada.' });
+        }
+        if (error?.message === 'INSUFFICIENT_XP') {
+            return res.status(403).json({ error: 'XP insuficiente para desbloquear esta skill.' });
+        }
         console.error('Error unlocking combat skill:', error);
         return res.status(500).json({ error: 'Erro ao desbloquear skill de combate.' });
     }

@@ -18,6 +18,7 @@ export interface DefinitionStoryChoiceAttributes {
   triggerCombatOn?: 'NONE' | 'ALWAYS' | 'ON_FAILURE';
   combatEnemiesJson?: any | null;
   arenaBackdropUrl?: string | null;
+  arenaId?: string | null;
 }
 
 export interface DefinitionStoryChoiceCreationAttributes extends Optional<DefinitionStoryChoiceAttributes, 'id' | 'attributeReq' | 'skillReq' | 'difficulty' | 'successNodeId' | 'failureNodeId' | 'customStyle' | 'themeId' | 'requiredMoney' | 'requiredEquipmentId' | 'directorOutcomeTag' | 'triggerCombatOn' | 'combatEnemiesJson' | 'arenaBackdropUrl'> {}
@@ -39,6 +40,7 @@ class DefinitionStoryChoice extends Model<DefinitionStoryChoiceAttributes, Defin
   declare triggerCombatOn: 'NONE' | 'ALWAYS' | 'ON_FAILURE';
   declare combatEnemiesJson: any | null;
   declare arenaBackdropUrl?: string | null;
+  declare arenaId?: string | null;
 }
 
 DefinitionStoryChoice.init(
@@ -114,6 +116,13 @@ DefinitionStoryChoice.init(
       type: DataTypes.STRING(500),
       allowNull: true,
       field: 'arena_backdrop_url',
+    },
+    arenaId: {
+      type: DataTypes.STRING(36),
+      allowNull: true,
+      field: 'arena_id',
+      references: { model: 'definition_arenas', key: 'id' },
+      onDelete: 'SET NULL',
     },
   },
   {

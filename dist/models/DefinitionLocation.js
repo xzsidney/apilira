@@ -45,6 +45,7 @@ function initDefinitionLocation(sequelize) {
         },
     }, {
         sequelize,
-        tableName: 'DefinitionLocation',
+        tableName: 'definition_locations',
+        freezeTableName: true,
     });
 }

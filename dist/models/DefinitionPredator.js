@@ -36,7 +36,7 @@ function initDefinitionPredator(sequelize) {
         },
     }, {
         sequelize,
-        tableName: 'DefinitionPredator',
+        tableName: 'definition_predators',
         freezeTableName: true,
         timestamps: true,
     });

@@ -9,6 +9,7 @@ export class DefinitionLocation extends Model {
   declare attributes: any; // JSON
   declare gameStyle: string;
   declare arenaBackdropUrl: string | null;
+  declare arenaId: string | null;
   declare readonly createdAt: Date;
   declare readonly updatedAt: Date;
 }
@@ -50,6 +51,13 @@ export function initDefinitionLocation(sequelize: Sequelize) {
         type: DataTypes.STRING(500),
         allowNull: true,
         field: 'arena_backdrop_url',
+      },
+      arenaId: {
+        type: DataTypes.STRING(36),
+        allowNull: true,
+        field: 'arena_id',
+        references: { model: 'definition_arenas', key: 'id' },
+        onDelete: 'SET NULL',
       },
     },
     {

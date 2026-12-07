@@ -45,7 +45,7 @@ function initDefinitionBloodPotency(sequelize) {
         },
     }, {
         sequelize,
-        tableName: 'DefinitionBloodPotency',
+        tableName: 'definition_blood_potencies',
         freezeTableName: true,
         timestamps: true,
     });

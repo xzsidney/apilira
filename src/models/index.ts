@@ -82,6 +82,7 @@ import WorldDirectorRule from './WorldDirectorRule';
 import CharacterStatusTag from './CharacterStatusTag';
 import DefinitionAction from './DefinitionAction';
 import DefinitionCombatSkill from './DefinitionCombatSkill';
+import DefinitionArena from './DefinitionArena';
 import CharacterCombatSkill from './CharacterCombatSkill';
 import CharacterCombatSession from './CharacterCombatSession';
 
@@ -366,6 +367,16 @@ CharacterCombatSkill.belongsTo(DefinitionCombatSkill, { as: 'skill', foreignKey:
 CharacterVampire.hasMany(CharacterCombatSession, { as: 'combatSessions', foreignKey: 'characterVampireId' });
 CharacterCombatSession.belongsTo(CharacterVampire, { foreignKey: 'characterVampireId' });
 
+// --- Modular Arenas (definition_arenas) ---
+DefinitionArena.hasMany(DefinitionLocation, { as: 'locations', foreignKey: 'arenaId', constraints: false });
+DefinitionLocation.belongsTo(DefinitionArena, { as: 'arena', foreignKey: 'arenaId', constraints: false });
+
+DefinitionArena.hasMany(DefinitionMissionIdleAction, { as: 'missionActions', foreignKey: 'arenaId', constraints: false });
+DefinitionMissionIdleAction.belongsTo(DefinitionArena, { as: 'arena', foreignKey: 'arenaId', constraints: false });
+
+DefinitionArena.hasMany(DefinitionStoryChoice, { as: 'storyChoices', foreignKey: 'arenaId', constraints: false });
+DefinitionStoryChoice.belongsTo(DefinitionArena, { as: 'arena', foreignKey: 'arenaId', constraints: false });
+
 // Export
 export { 
   sequelize, 
@@ -450,6 +461,7 @@ export {
   CharacterStatusTag,
   DefinitionAction,
   DefinitionCombatSkill,
+  DefinitionArena,
   CharacterCombatSkill,
   CharacterCombatSession
 };

@@ -11,13 +11,13 @@ function initCharacterVampireSkill(sequelize) {
         characterVampireId: {
             type: sequelize_1.DataTypes.STRING(36),
             primaryKey: true,
-            references: { model: 'CharacterVampire', key: 'id' },
+            references: { model: 'character_vampires', key: 'id' },
             onDelete: 'CASCADE',
         },
         definitionSkillId: {
             type: sequelize_1.DataTypes.STRING(36),
             primaryKey: true,
-            references: { model: 'DefinitionSkill', key: 'id' },
+            references: { model: 'definition_skills', key: 'id' },
             onDelete: 'CASCADE',
         },
         value: {
@@ -31,7 +31,7 @@ function initCharacterVampireSkill(sequelize) {
         },
     }, {
         sequelize,
-        tableName: 'CharacterVampireSkill',
+        tableName: 'character_vampire_skills',
         freezeTableName: true,
         timestamps: false,
     });

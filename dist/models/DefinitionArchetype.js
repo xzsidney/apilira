@@ -28,7 +28,7 @@ function initDefinitionArchetype(sequelize) {
         },
     }, {
         sequelize,
-        tableName: 'DefinitionArchetype',
+        tableName: 'definition_archetypes',
         freezeTableName: true,
         timestamps: true,
     });

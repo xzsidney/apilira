@@ -11,13 +11,13 @@ function initCharacterVampireEquipment(sequelize) {
         characterVampireId: {
             type: sequelize_1.DataTypes.STRING(36),
             primaryKey: true,
-            references: { model: 'CharacterVampire', key: 'id' },
+            references: { model: 'character_vampires', key: 'id' },
             onDelete: 'CASCADE',
         },
         definitionEquipmentId: {
             type: sequelize_1.DataTypes.STRING(36),
             primaryKey: true,
-            references: { model: 'DefinitionEquipment', key: 'id' },
+            references: { model: 'definition_equipments', key: 'id' },
             onDelete: 'CASCADE',
         },
         quantity: {
@@ -32,7 +32,7 @@ function initCharacterVampireEquipment(sequelize) {
         },
     }, {
         sequelize,
-        tableName: 'CharacterVampireEquipment',
+        tableName: 'character_vampire_equipments',
         freezeTableName: true,
         timestamps: false,
     });
