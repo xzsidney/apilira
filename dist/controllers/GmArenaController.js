@@ -18,6 +18,11 @@ const SPECIES_MODEL_MAP = {
     WEREWOLF: models_1.CharacterWerewolf,
     MAGE: models_1.CharacterMage,
 };
+const arenaNpcItemSchema = zod_1.z.object({
+    slotOrder: zod_1.z.coerce.number().int().min(1).max(3),
+    species: zod_1.z.enum(['VAMPIRE', 'HUMAN', 'HUNTER', 'WEREWOLF', 'MAGE']),
+    npcId: zod_1.z.string().uuid('npcId inválido'),
+});
 const arenaPayloadSchema = zod_1.z.object({
     name: zod_1.z.string().trim().min(2, 'Nome deve ter pelo menos 2 caracteres').max(120),
     slug: zod_1.z
@@ -41,6 +46,7 @@ const arenaPayloadSchema = zod_1.z.object({
     playerFlipX: zod_1.z.boolean().optional().default(false),
     enemyFlipX: zod_1.z.boolean().optional().default(true),
     isActive: zod_1.z.boolean().optional().default(true),
+    npcs: zod_1.z.array(arenaNpcItemSchema).max(3).optional(),
 });
 const bindArenaSchema = zod_1.z.object({
     targetType: zod_1.z.enum(['LOCATION', 'MISSION_ACTION', 'STORY_CHOICE']),
@@ -95,7 +101,19 @@ exports.listArenaAssets = listArenaAssets;
 const listArenas = async (_req, res) => {
     try {
         const [arenas, locations, missionActions] = await Promise.all([
-            models_1.DefinitionArena.findAll({ order: [['name', 'ASC']] }),
+            models_1.DefinitionArena.findAll({
+                include: [
+                    {
+                        model: models_1.DefinitionArenaNpc,
+                        as: 'npcs',
+                        attributes: ['id', 'slotOrder', 'species', 'npcId'],
+                    },
+                ],
+                order: [
+                    ['name', 'ASC'],
+                    [{ model: models_1.DefinitionArenaNpc, as: 'npcs' }, 'slotOrder', 'ASC'],
+                ],
+            }),
             models_1.DefinitionLocation.findAll({
                 where: { level: 3 },
                 attributes: ['id', 'name', 'arenaId', 'arenaBackdropUrl'],
@@ -138,23 +156,44 @@ const createArena = async (req, res) => {
         if (existingSlug) {
             slug = `${slug.slice(0, 65)}-${Date.now().toString().slice(-6)}`;
         }
-        const arena = await models_1.DefinitionArena.create({
-            slug,
-            name: data.name,
-            description: data.description ?? null,
-            backdropUrl: data.backdropUrl,
-            floorUrl: data.floorUrl || null,
-            backdropTranslateY: data.backdropTranslateY,
-            floorTranslateY: data.floorTranslateY,
-            playerLeftPct: data.playerLeftPct,
-            playerBottomPct: data.playerBottomPct,
-            playerScale: data.playerScale,
-            enemyLeftPct: data.enemyLeftPct,
-            enemyBottomPct: data.enemyBottomPct,
-            enemyScale: data.enemyScale,
-            playerFlipX: data.playerFlipX,
-            enemyFlipX: data.enemyFlipX,
-            isActive: data.isActive,
+        const arena = await models_1.sequelize.transaction(async (t) => {
+            const created = await models_1.DefinitionArena.create({
+                slug,
+                name: data.name,
+                description: data.description ?? null,
+                backdropUrl: data.backdropUrl,
+                floorUrl: data.floorUrl || null,
+                backdropTranslateY: data.backdropTranslateY,
+                floorTranslateY: data.floorTranslateY,
+                playerLeftPct: data.playerLeftPct,
+                playerBottomPct: data.playerBottomPct,
+                playerScale: data.playerScale,
+                enemyLeftPct: data.enemyLeftPct,
+                enemyBottomPct: data.enemyBottomPct,
+                enemyScale: data.enemyScale,
+                playerFlipX: data.playerFlipX,
+                enemyFlipX: data.enemyFlipX,
+                isActive: data.isActive,
+            }, { transaction: t });
+            if (Array.isArray(data.npcs) && data.npcs.length > 0) {
+                await models_1.DefinitionArenaNpc.bulkCreate(data.npcs.map((item) => ({
+                    arenaId: created.id,
+                    slotOrder: item.slotOrder,
+                    species: item.species,
+                    npcId: item.npcId,
+                })), { transaction: t });
+            }
+            return models_1.DefinitionArena.findByPk(created.id, {
+                include: [
+                    {
+                        model: models_1.DefinitionArenaNpc,
+                        as: 'npcs',
+                        attributes: ['id', 'slotOrder', 'species', 'npcId'],
+                    },
+                ],
+                order: [[{ model: models_1.DefinitionArenaNpc, as: 'npcs' }, 'slotOrder', 'ASC']],
+                transaction: t,
+            });
         });
         return res.status(201).json(arena);
     }
@@ -185,23 +224,47 @@ const updateArena = async (req, res) => {
             }
             arena.slug = data.slug;
         }
-        arena.name = data.name;
-        arena.description = data.description ?? null;
-        arena.backdropUrl = data.backdropUrl;
-        arena.floorUrl = data.floorUrl || null;
-        arena.backdropTranslateY = data.backdropTranslateY;
-        arena.floorTranslateY = data.floorTranslateY;
-        arena.playerLeftPct = data.playerLeftPct;
-        arena.playerBottomPct = data.playerBottomPct;
-        arena.playerScale = data.playerScale;
-        arena.enemyLeftPct = data.enemyLeftPct;
-        arena.enemyBottomPct = data.enemyBottomPct;
-        arena.enemyScale = data.enemyScale;
-        arena.playerFlipX = data.playerFlipX;
-        arena.enemyFlipX = data.enemyFlipX;
-        arena.isActive = data.isActive;
-        await arena.save();
-        return res.status(200).json(arena);
+        const updatedArena = await models_1.sequelize.transaction(async (t) => {
+            arena.name = data.name;
+            arena.description = data.description ?? null;
+            arena.backdropUrl = data.backdropUrl;
+            arena.floorUrl = data.floorUrl || null;
+            arena.backdropTranslateY = data.backdropTranslateY;
+            arena.floorTranslateY = data.floorTranslateY;
+            arena.playerLeftPct = data.playerLeftPct;
+            arena.playerBottomPct = data.playerBottomPct;
+            arena.playerScale = data.playerScale;
+            arena.enemyLeftPct = data.enemyLeftPct;
+            arena.enemyBottomPct = data.enemyBottomPct;
+            arena.enemyScale = data.enemyScale;
+            arena.playerFlipX = data.playerFlipX;
+            arena.enemyFlipX = data.enemyFlipX;
+            arena.isActive = data.isActive;
+            await arena.save({ transaction: t });
+            if (Array.isArray(data.npcs)) {
+                await models_1.DefinitionArenaNpc.destroy({ where: { arenaId: arena.id }, transaction: t });
+                if (data.npcs.length > 0) {
+                    await models_1.DefinitionArenaNpc.bulkCreate(data.npcs.map((item) => ({
+                        arenaId: arena.id,
+                        slotOrder: item.slotOrder,
+                        species: item.species,
+                        npcId: item.npcId,
+                    })), { transaction: t });
+                }
+            }
+            return models_1.DefinitionArena.findByPk(arena.id, {
+                include: [
+                    {
+                        model: models_1.DefinitionArenaNpc,
+                        as: 'npcs',
+                        attributes: ['id', 'slotOrder', 'species', 'npcId'],
+                    },
+                ],
+                order: [[{ model: models_1.DefinitionArenaNpc, as: 'npcs' }, 'slotOrder', 'ASC']],
+                transaction: t,
+            });
+        });
+        return res.status(200).json(updatedArena);
     }
     catch (error) {
         console.error('Erro ao atualizar arena:', error);

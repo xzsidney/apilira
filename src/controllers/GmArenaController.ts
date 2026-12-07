@@ -7,6 +7,7 @@ import { AuthenticatedRequest } from '../middlewares/authMiddleware';
 import {
   sequelize,
   DefinitionArena,
+  DefinitionArenaNpc,
   DefinitionLocation,
   DefinitionMissionIdle,
   DefinitionMissionIdleAction,
@@ -28,6 +29,12 @@ const SPECIES_MODEL_MAP: Record<string, any> = {
   WEREWOLF: CharacterWerewolf,
   MAGE: CharacterMage,
 };
+
+const arenaNpcItemSchema = z.object({
+  slotOrder: z.coerce.number().int().min(1).max(3),
+  species: z.enum(['VAMPIRE', 'HUMAN', 'HUNTER', 'WEREWOLF', 'MAGE']),
+  npcId: z.string().uuid('npcId inválido'),
+});
 
 const arenaPayloadSchema = z.object({
   name: z.string().trim().min(2, 'Nome deve ter pelo menos 2 caracteres').max(120),
@@ -52,6 +59,7 @@ const arenaPayloadSchema = z.object({
   playerFlipX: z.boolean().optional().default(false),
   enemyFlipX: z.boolean().optional().default(true),
   isActive: z.boolean().optional().default(true),
+  npcs: z.array(arenaNpcItemSchema).max(3).optional(),
 });
 
 const bindArenaSchema = z.object({
@@ -109,7 +117,19 @@ export const listArenaAssets = async (_req: AuthenticatedRequest, res: Response)
 export const listArenas = async (_req: AuthenticatedRequest, res: Response) => {
   try {
     const [arenas, locations, missionActions] = await Promise.all([
-      DefinitionArena.findAll({ order: [['name', 'ASC']] }),
+      DefinitionArena.findAll({
+        include: [
+          {
+            model: DefinitionArenaNpc,
+            as: 'npcs',
+            attributes: ['id', 'slotOrder', 'species', 'npcId'],
+          },
+        ],
+        order: [
+          ['name', 'ASC'],
+          [{ model: DefinitionArenaNpc, as: 'npcs' }, 'slotOrder', 'ASC'],
+        ],
+      }),
       DefinitionLocation.findAll({
         where: { level: 3 },
         attributes: ['id', 'name', 'arenaId', 'arenaBackdropUrl'],
@@ -155,23 +175,52 @@ export const createArena = async (req: AuthenticatedRequest, res: Response) => {
       slug = `${slug.slice(0, 65)}-${Date.now().toString().slice(-6)}`;
     }
 
-    const arena = await DefinitionArena.create({
-      slug,
-      name: data.name,
-      description: data.description ?? null,
-      backdropUrl: data.backdropUrl,
-      floorUrl: data.floorUrl || null,
-      backdropTranslateY: data.backdropTranslateY,
-      floorTranslateY: data.floorTranslateY,
-      playerLeftPct: data.playerLeftPct,
-      playerBottomPct: data.playerBottomPct,
-      playerScale: data.playerScale,
-      enemyLeftPct: data.enemyLeftPct,
-      enemyBottomPct: data.enemyBottomPct,
-      enemyScale: data.enemyScale,
-      playerFlipX: data.playerFlipX,
-      enemyFlipX: data.enemyFlipX,
-      isActive: data.isActive,
+    const arena = await sequelize.transaction(async (t) => {
+      const created = await DefinitionArena.create(
+        {
+          slug,
+          name: data.name,
+          description: data.description ?? null,
+          backdropUrl: data.backdropUrl,
+          floorUrl: data.floorUrl || null,
+          backdropTranslateY: data.backdropTranslateY,
+          floorTranslateY: data.floorTranslateY,
+          playerLeftPct: data.playerLeftPct,
+          playerBottomPct: data.playerBottomPct,
+          playerScale: data.playerScale,
+          enemyLeftPct: data.enemyLeftPct,
+          enemyBottomPct: data.enemyBottomPct,
+          enemyScale: data.enemyScale,
+          playerFlipX: data.playerFlipX,
+          enemyFlipX: data.enemyFlipX,
+          isActive: data.isActive,
+        },
+        { transaction: t },
+      );
+
+      if (Array.isArray(data.npcs) && data.npcs.length > 0) {
+        await DefinitionArenaNpc.bulkCreate(
+          data.npcs.map((item) => ({
+            arenaId: created.id,
+            slotOrder: item.slotOrder,
+            species: item.species,
+            npcId: item.npcId,
+          })),
+          { transaction: t },
+        );
+      }
+
+      return DefinitionArena.findByPk(created.id, {
+        include: [
+          {
+            model: DefinitionArenaNpc,
+            as: 'npcs',
+            attributes: ['id', 'slotOrder', 'species', 'npcId'],
+          },
+        ],
+        order: [[{ model: DefinitionArenaNpc, as: 'npcs' }, 'slotOrder', 'ASC']],
+        transaction: t,
+      });
     });
 
     return res.status(201).json(arena);
@@ -205,24 +254,53 @@ export const updateArena = async (req: AuthenticatedRequest, res: Response) => {
       arena.slug = data.slug;
     }
 
-    arena.name = data.name;
-    arena.description = data.description ?? null;
-    arena.backdropUrl = data.backdropUrl;
-    arena.floorUrl = data.floorUrl || null;
-    arena.backdropTranslateY = data.backdropTranslateY;
-    arena.floorTranslateY = data.floorTranslateY;
-    arena.playerLeftPct = data.playerLeftPct;
-    arena.playerBottomPct = data.playerBottomPct;
-    arena.playerScale = data.playerScale;
-    arena.enemyLeftPct = data.enemyLeftPct;
-    arena.enemyBottomPct = data.enemyBottomPct;
-    arena.enemyScale = data.enemyScale;
-    arena.playerFlipX = data.playerFlipX;
-    arena.enemyFlipX = data.enemyFlipX;
-    arena.isActive = data.isActive;
-    await arena.save();
+    const updatedArena = await sequelize.transaction(async (t) => {
+      arena.name = data.name;
+      arena.description = data.description ?? null;
+      arena.backdropUrl = data.backdropUrl;
+      arena.floorUrl = data.floorUrl || null;
+      arena.backdropTranslateY = data.backdropTranslateY;
+      arena.floorTranslateY = data.floorTranslateY;
+      arena.playerLeftPct = data.playerLeftPct;
+      arena.playerBottomPct = data.playerBottomPct;
+      arena.playerScale = data.playerScale;
+      arena.enemyLeftPct = data.enemyLeftPct;
+      arena.enemyBottomPct = data.enemyBottomPct;
+      arena.enemyScale = data.enemyScale;
+      arena.playerFlipX = data.playerFlipX;
+      arena.enemyFlipX = data.enemyFlipX;
+      arena.isActive = data.isActive;
+      await arena.save({ transaction: t });
 
-    return res.status(200).json(arena);
+      if (Array.isArray(data.npcs)) {
+        await DefinitionArenaNpc.destroy({ where: { arenaId: arena.id }, transaction: t });
+        if (data.npcs.length > 0) {
+          await DefinitionArenaNpc.bulkCreate(
+            data.npcs.map((item) => ({
+              arenaId: arena.id,
+              slotOrder: item.slotOrder,
+              species: item.species,
+              npcId: item.npcId,
+            })),
+            { transaction: t },
+          );
+        }
+      }
+
+      return DefinitionArena.findByPk(arena.id, {
+        include: [
+          {
+            model: DefinitionArenaNpc,
+            as: 'npcs',
+            attributes: ['id', 'slotOrder', 'species', 'npcId'],
+          },
+        ],
+        order: [[{ model: DefinitionArenaNpc, as: 'npcs' }, 'slotOrder', 'ASC']],
+        transaction: t,
+      });
+    });
+
+    return res.status(200).json(updatedArena);
   } catch (error) {
     console.error('Erro ao atualizar arena:', error);
     return res.status(500).json({ error: 'Erro interno ao atualizar arena.' });
