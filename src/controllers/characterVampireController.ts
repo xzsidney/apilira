@@ -707,11 +707,29 @@ export const consumeHavenBloodBag = async (req: Request, res: Response) => {
   }
 };
 
+const HAVEN_UPGRADE_FIELD_MAP = {
+  security: 'securityLevel',
+  luxury: 'luxuryLevel',
+  obscurity: 'obscurityLevel',
+  size: 'sizeLevel',
+  escape_routes: 'escapeRoutesLevel',
+  network: 'networkLevel',
+  domain: 'domainLevel',
+} as const;
+
+type HavenUpgradeType = keyof typeof HAVEN_UPGRADE_FIELD_MAP;
+
 export const upgradeHaven = async (req: Request, res: Response) => {
   const transaction = await sequelize.transaction();
   try {
     const { id } = req.params;
-    const { type } = req.body; // 'security' or 'luxury'
+    const { type } = req.body as { type?: string };
+
+    if (!type || !(type in HAVEN_UPGRADE_FIELD_MAP)) {
+      await transaction.rollback();
+      return res.status(400).json({ error: 'Tipo de atributo do refúgio inválido.' });
+    }
+    const upgradeField = HAVEN_UPGRADE_FIELD_MAP[type as HavenUpgradeType];
 
     const character = await CharacterVampire.findByPk(id, {
       transaction,
@@ -737,11 +755,16 @@ export const upgradeHaven = async (req: Request, res: Response) => {
         locationId: character.currentLocationId || '530d1b31-4171-4770-ae4a-5c12e84cba36',
         securityLevel: 1,
         luxuryLevel: 1,
+        obscurityLevel: 1,
+        sizeLevel: 1,
+        escapeRoutesLevel: 1,
+        networkLevel: 1,
+        domainLevel: 1,
         attributes: { retainers: [] }
       } as any, { transaction });
     }
 
-    const currentLevel = type === 'security' ? haven.securityLevel : haven.luxuryLevel;
+    const currentLevel = Number((haven as any)[upgradeField] ?? 1);
     if (currentLevel >= 5) {
       await transaction.rollback();
       return res.status(400).json({ error: 'Nível máximo atingido (Nível 5).' });
@@ -758,17 +781,14 @@ export const upgradeHaven = async (req: Request, res: Response) => {
     character.money = Math.max(0, (character.money || 0) - upgradeCost);
     await character.save({ transaction });
 
-    if (type === 'security') {
-      haven.securityLevel += 1;
-    } else {
-      haven.luxuryLevel += 1;
-    }
+    const nextLevel = currentLevel + 1;
+    (haven as any)[upgradeField] = nextLevel;
     await haven.save({ transaction });
 
     await transaction.commit();
 
     res.json({
-      message: `Refúgio evoluído com sucesso para Nível ${type === 'security' ? haven.securityLevel : haven.luxuryLevel}!`,
+      message: `Refúgio evoluído com sucesso para Nível ${nextLevel}!`,
       haven,
       newMoney: character.money
     });

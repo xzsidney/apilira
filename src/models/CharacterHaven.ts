@@ -9,10 +9,27 @@ export interface CharacterHavenAttributes {
   locationId: string;
   securityLevel: number;
   luxuryLevel: number;
+  obscurityLevel: number;
+  sizeLevel: number;
+  escapeRoutesLevel: number;
+  networkLevel: number;
+  domainLevel: number;
   attributes: any;
 }
 
-export interface CharacterHavenCreationAttributes extends Optional<CharacterHavenAttributes, 'id' | 'securityLevel' | 'luxuryLevel' | 'attributes'> {}
+export interface CharacterHavenCreationAttributes
+  extends Optional<
+    CharacterHavenAttributes,
+    | 'id'
+    | 'securityLevel'
+    | 'luxuryLevel'
+    | 'obscurityLevel'
+    | 'sizeLevel'
+    | 'escapeRoutesLevel'
+    | 'networkLevel'
+    | 'domainLevel'
+    | 'attributes'
+  > {}
 
 class CharacterHaven extends Model<CharacterHavenAttributes, CharacterHavenCreationAttributes> implements CharacterHavenAttributes {
   declare id: string;
@@ -20,6 +37,11 @@ class CharacterHaven extends Model<CharacterHavenAttributes, CharacterHavenCreat
   declare locationId: string;
   declare securityLevel: number;
   declare luxuryLevel: number;
+  declare obscurityLevel: number;
+  declare sizeLevel: number;
+  declare escapeRoutesLevel: number;
+  declare networkLevel: number;
+  declare domainLevel: number;
   declare attributes: any;
 }
 
@@ -48,6 +70,36 @@ CharacterHaven.init(
       defaultValue: 1,
       allowNull: false,
     },
+    obscurityLevel: {
+      type: DataTypes.INTEGER,
+      defaultValue: 1,
+      allowNull: false,
+      field: 'obscurity_level',
+    },
+    sizeLevel: {
+      type: DataTypes.INTEGER,
+      defaultValue: 1,
+      allowNull: false,
+      field: 'size_level',
+    },
+    escapeRoutesLevel: {
+      type: DataTypes.INTEGER,
+      defaultValue: 1,
+      allowNull: false,
+      field: 'escape_routes_level',
+    },
+    networkLevel: {
+      type: DataTypes.INTEGER,
+      defaultValue: 1,
+      allowNull: false,
+      field: 'network_level',
+    },
+    domainLevel: {
+      type: DataTypes.INTEGER,
+      defaultValue: 1,
+      allowNull: false,
+      field: 'domain_level',
+    },
     attributes: {
       type: DataTypes.JSON,
       defaultValue: {},
@@ -57,6 +109,7 @@ CharacterHaven.init(
     sequelize,
     modelName: 'CharacterHaven',
     tableName: 'character_havens',
+    freezeTableName: true,
     timestamps: true,
   }
 );
