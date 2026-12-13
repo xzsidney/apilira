@@ -102,7 +102,7 @@ export const profile = async (req: AuthenticatedRequest, res: Response) => {
     }
 
     const user = await User.findByPk(req.userId, {
-      attributes: ['id', 'name', 'email', 'createdAt']
+      attributes: ['id', 'name', 'email', 'role', 'createdAt']
     });
 
     if (!user) {

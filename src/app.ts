@@ -7,8 +7,10 @@ import { setupSwagger } from "./config/swagger";
 import sequelize from "./config/db";
 import { QueryTypes } from "sequelize";
 import { ALLOWED_ORIGINS } from "./config/env";
+import { authMiddleware, requireRole } from "./middlewares/authMiddleware";
 
 const app = express();
+app.set("trust proxy", 1);
 
 // Security and utility middlewares
 app.use(helmet({
@@ -90,7 +92,7 @@ app.get("/", (req: Request, res: Response) => {
     message: "LiraRPG API",
     version: "3.0.0",
     status: "online",
-    description: "Servidor de backend limpo (apenas Autenticação)",
+    description: "LiraRPG Backend API - Nocturna: Fronteiras Ocultas (V5)",
     engine: "Sequelize + MySQL2"
   });
 });
@@ -99,7 +101,7 @@ app.get("/health", (req: Request, res: Response) => {
   res.json({ status: "OK", timestamp: new Date() });
 });
 
-app.get("/teste", async (req: Request, res: Response) => {
+app.get("/teste", authMiddleware, requireRole("MESTRE", "ADMIN"), async (req: Request, res: Response) => {
   try {
     await sequelize.query("SELECT 1 AS result", { type: QueryTypes.SELECT });
     res.json({ 

@@ -6,17 +6,17 @@ import {
   updateDefinitionDiscipline,
   deleteDefinitionDiscipline
 } from '../controllers/definitionDisciplineController';
-import { authMiddleware } from '../middlewares/authMiddleware';
+import { authMiddleware, requireRole } from '../middlewares/authMiddleware';
 
 const router = Router();
 
 // Todas as rotas exigem autenticação
 router.use(authMiddleware);
 
-router.post('/', createDefinitionDiscipline);
+router.post('/', requireRole('MESTRE', 'ADMIN'), createDefinitionDiscipline);
 router.get('/', getAllDefinitionDisciplines);
 router.get('/:id', getDefinitionDisciplineById);
-router.put('/:id', updateDefinitionDiscipline);
-router.delete('/:id', deleteDefinitionDiscipline);
+router.put('/:id', requireRole('MESTRE', 'ADMIN'), updateDefinitionDiscipline);
+router.delete('/:id', requireRole('MESTRE', 'ADMIN'), deleteDefinitionDiscipline);
 
 export default router;

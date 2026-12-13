@@ -6,17 +6,17 @@ import {
   updateDefinitionBloodPotency,
   deleteDefinitionBloodPotency
 } from '../controllers/definitionBloodPotencyController';
-import { authMiddleware } from '../middlewares/authMiddleware';
+import { authMiddleware, requireRole } from '../middlewares/authMiddleware';
 
 const router = Router();
 
 // Todas as rotas exigem autenticação
 router.use(authMiddleware);
 
-router.post('/', createDefinitionBloodPotency);
+router.post('/', requireRole('MESTRE', 'ADMIN'), createDefinitionBloodPotency);
 router.get('/', getAllDefinitionBloodPotencies);
 router.get('/:id', getDefinitionBloodPotencyById);
-router.put('/:id', updateDefinitionBloodPotency);
-router.delete('/:id', deleteDefinitionBloodPotency);
+router.put('/:id', requireRole('MESTRE', 'ADMIN'), updateDefinitionBloodPotency);
+router.delete('/:id', requireRole('MESTRE', 'ADMIN'), deleteDefinitionBloodPotency);
 
 export default router;

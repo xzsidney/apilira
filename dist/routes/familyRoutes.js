@@ -20,12 +20,12 @@ router.get('/skills/tree', authMiddleware_1.authMiddleware, familyController_1.F
 router.post('/skills/buy', authMiddleware_1.authMiddleware, familyController_1.FamilyController.buySkill);
 router.post('/skills/equip', authMiddleware_1.authMiddleware, familyController_1.FamilyController.equipSkill);
 router.get('/tasks', familyController_1.FamilyController.getTasks);
-router.post('/tasks/complete', familyController_1.FamilyController.requestCompleteTask);
+router.post('/tasks/complete', authMiddleware_1.authMiddleware, familyController_1.FamilyController.requestCompleteTask);
 // Batalhas e Masmorras
 router.get('/battle/active', familyController_1.FamilyController.getActiveBattle);
 // Loja e Recompensas Reais
 router.get('/shop', familyController_1.FamilyController.getShopItems);
-router.post('/shop/buy', familyController_1.FamilyController.buyItem);
+router.post('/shop/buy', authMiddleware_1.authMiddleware, familyController_1.FamilyController.buyItem);
 // Radar da Casa e Vizinhança
 router.get('/locations', familyController_1.FamilyController.getLocations);
 // Centro de Foco & Missão Ativa
@@ -39,8 +39,8 @@ router.post('/stories/choice', authMiddleware_1.authMiddleware, familyController
 // Mural do Clã & Conquistas
 router.get('/feed', familyController_1.FamilyController.getFamilyFeed);
 // Rotas do Painel dos Pais / Mestre da Família
-router.get('/master/pending-tasks', familyController_1.FamilyController.getPendingTasks);
-router.post('/master/tasks/approve', familyController_1.FamilyController.approveTask);
-router.post('/master/tasks/reject', familyController_1.FamilyController.rejectTask);
-router.post('/master/tasks/create', familyController_1.FamilyController.createTask);
+router.get('/master/pending-tasks', authMiddleware_1.authMiddleware, (0, authMiddleware_1.requireRole)('MESTRE', 'ADMIN', 'LIRA'), familyController_1.FamilyController.getPendingTasks);
+router.post('/master/tasks/approve', authMiddleware_1.authMiddleware, (0, authMiddleware_1.requireRole)('MESTRE', 'ADMIN', 'LIRA'), familyController_1.FamilyController.approveTask);
+router.post('/master/tasks/reject', authMiddleware_1.authMiddleware, (0, authMiddleware_1.requireRole)('MESTRE', 'ADMIN', 'LIRA'), familyController_1.FamilyController.rejectTask);
+router.post('/master/tasks/create', authMiddleware_1.authMiddleware, (0, authMiddleware_1.requireRole)('MESTRE', 'ADMIN', 'LIRA'), familyController_1.FamilyController.createTask);
 exports.default = router;

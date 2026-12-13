@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { AuthenticatedRequest } from '../middlewares/authMiddleware';
+import { AuthenticatedRequest, isAuthorizedForCharacter, isNarratorOrAdmin } from '../middlewares/authMiddleware';
 import { sequelize } from '../models';
 import { Op } from 'sequelize';
 import { CharacterVampire } from '../models/CharacterVampire';
@@ -30,20 +30,12 @@ import {
   DefinitionMissionIdleAction
 } from '../models';
 
-function isAuthorizedForCharacter(
-  req: Request,
-  character: { userId?: string | null; isNpc?: boolean },
-  allowNpcRead = false
-): boolean {
-  const authReq = req as AuthenticatedRequest;
-  if (authReq.userRole === 'MESTRE' || authReq.userRole === 'ADMIN') {
-    return true;
-  }
-  if (allowNpcRead && character.isNpc) {
-    return true;
-  }
-  return Boolean(authReq.userId && character.userId && character.userId === authReq.userId);
-}
+// Limite de segurança de atributos/perícias/disciplinas para evolução de jogador
+const clampStatValue = (val: unknown, min = 0, max = 5) => {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return min;
+  return Math.max(min, Math.min(max, Math.floor(n)));
+};
 
 export const getAvailableSires = async (req: Request, res: Response) => {
   try {
@@ -100,10 +92,17 @@ export const createCharacterVampire = async (req: Request, res: Response) => {
 
     // Segurança (Regras Fixas Imutáveis na Criação de Neófitos)
     characterData.generation = 12;
-    if (characterData.money === undefined || characterData.money === null || Number(characterData.money) <= 0) {
+    characterData.isRestingInHaven = false;
+    if (!isNarratorOrAdmin(authReq)) {
+      characterData.isNpc = false;
+      characterData.money = 500;
+      characterData.experienceTotal = 0;
+      characterData.experienceSpent = 0;
+      characterData.humanity = 7;
+      characterData.hunger = 1;
+    } else if (characterData.money === undefined || characterData.money === null || Number(characterData.money) <= 0) {
       characterData.money = 500;
     }
-    characterData.isRestingInHaven = false;
 
     // Busca a Potência de Sangue nível 1 para garantir o ID correto
     const bp1 = await DefinitionBloodPotency.findOne({ where: { level: 1 } });
@@ -291,13 +290,31 @@ export const updateCharacterVampire = async (req: Request, res: Response) => {
       return res.status(403).json({ error: 'Acesso negado: você não tem permissão para editar este personagem.' });
     }
 
-    await character.update({
-      name, concept, sire, ambition, desire, history, avatarUrl,
-      experienceTotal, experienceSpent,
-      healthMax, healthDamageSuperficial, healthDamageAggravated,
-      willpowerMax, willpowerDamageSuperficial, willpowerDamageAggravated,
-      humanity, hunger, bloodPotencyId, resonanceId, money
-    }, { transaction });
+    const isAdminOrMaster = isNarratorOrAdmin(req as AuthenticatedRequest);
+
+    if (isAdminOrMaster) {
+      await character.update({
+        name, concept, sire, ambition, desire, history, avatarUrl,
+        experienceTotal, experienceSpent,
+        healthMax, healthDamageSuperficial, healthDamageAggravated,
+        willpowerMax, willpowerDamageSuperficial, willpowerDamageAggravated,
+        humanity, hunger, bloodPotencyId, resonanceId, money
+      }, { transaction });
+    } else {
+      // Jogador só pode editar bio e gastar XP já conquistado (nunca editar dinheiro, vida, fome, humanidade ou XP total)
+      const safeExpSpent =
+        experienceSpent !== undefined
+          ? Math.max(
+              character.experienceSpent || 0,
+              Math.min(character.experienceTotal || 0, Number(experienceSpent) || 0)
+            )
+          : character.experienceSpent;
+
+      await character.update({
+        name, concept, sire, ambition, desire, history, avatarUrl,
+        experienceSpent: safeExpSpent,
+      }, { transaction });
+    }
 
     // Atualiza coleções filhas se fornecidas
     if (attributes) {
@@ -305,7 +322,7 @@ export const updateCharacterVampire = async (req: Request, res: Response) => {
       const mapped = attributes.map((a: any) => ({
         characterVampireId: id,
         definitionAttributeId: a.definitionAttributeId,
-        value: a.value
+        value: isAdminOrMaster ? a.value : clampStatValue(a.value, 1, 5)
       }));
       await CharacterVampireAttribute.bulkCreate(mapped, { transaction });
     }
@@ -314,7 +331,7 @@ export const updateCharacterVampire = async (req: Request, res: Response) => {
       const mapped = skills.map((s: any) => ({
         characterVampireId: id,
         definitionSkillId: s.definitionSkillId,
-        value: s.value,
+        value: isAdminOrMaster ? s.value : clampStatValue(s.value, 0, 5),
         specialty: s.specialty
       }));
       await CharacterVampireSkill.bulkCreate(mapped, { transaction });
@@ -324,7 +341,7 @@ export const updateCharacterVampire = async (req: Request, res: Response) => {
       const mapped = disciplines.map((d: any) => ({
         characterVampireId: id,
         definitionDisciplineId: d.definitionDisciplineId,
-        value: d.value
+        value: isAdminOrMaster ? d.value : clampStatValue(d.value, 0, 5)
       }));
       await CharacterVampireDiscipline.bulkCreate(mapped, { transaction });
     }
@@ -612,11 +629,23 @@ export const getCharacterActivityLogs = async (req: Request, res: Response) => {
 
 // --- HAVEN & RETAINERS MANAGEMENT ---
 
+const RETAINER_PRICE_MAP: Record<string, number> = {
+  ret_guard: 4000,
+  ret_hacker: 5000,
+  ret_medic: 6000,
+  ret_driver: 4500,
+};
+
 export const hireRetainer = async (req: Request, res: Response) => {
   const transaction = await sequelize.transaction();
   try {
     const { id } = req.params;
-    const { retainerId, cost } = req.body;
+    const { retainerId } = req.body;
+
+    if (!retainerId || typeof retainerId !== 'string' || !(retainerId in RETAINER_PRICE_MAP)) {
+      await transaction.rollback();
+      return res.status(400).json({ error: 'Especialista inválido.' });
+    }
 
     const character = await CharacterVampire.findByPk(id, {
       transaction,
@@ -631,7 +660,7 @@ export const hireRetainer = async (req: Request, res: Response) => {
       return res.status(403).json({ error: 'Acesso negado: este personagem não pertence ao seu usuário.' });
     }
 
-    const price = Number(cost) || 5000;
+    const price = RETAINER_PRICE_MAP[retainerId];
     if ((character.money || 0) < price) {
       await transaction.rollback();
       return res.status(400).json({ error: 'Saldo insuficiente em carteira.' });
@@ -682,26 +711,72 @@ export const hireRetainer = async (req: Request, res: Response) => {
 };
 
 export const consumeHavenBloodBag = async (req: Request, res: Response) => {
+  const transaction = await sequelize.transaction();
   try {
     const { id } = req.params;
-    const character = await CharacterVampire.findByPk(id);
-    if (!character) return res.status(404).json({ error: 'Personagem não encontrado' });
+    const character = await CharacterVampire.findByPk(id, {
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (!character) {
+      await transaction.rollback();
+      return res.status(404).json({ error: 'Personagem não encontrado' });
+    }
     if (!isAuthorizedForCharacter(req, character)) {
+      await transaction.rollback();
       return res.status(403).json({ error: 'Acesso negado: este personagem não pertence ao seu usuário.' });
     }
 
+    const haven = await CharacterHaven.findOne({
+      where: { characterId: id },
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (!haven) {
+      await transaction.rollback();
+      return res.status(400).json({ error: 'Você precisa estabelecer um Refúgio antes de usar a geladeira médica.' });
+    }
+
     if (character.hunger <= 0) {
+      await transaction.rollback();
       return res.status(400).json({ error: 'Sua fome já está saciada (Fome 0).' });
     }
 
+    const attr = (haven.attributes as any) || {};
+    const retainers: string[] = Array.isArray(attr.retainers) ? attr.retainers : [];
+    const maxBagsPerNight = retainers.includes('ret_medic') ? 2 : 1;
+    const cycleKey = character.lastNightCycleDate
+      ? new Date(character.lastNightCycleDate).toISOString().slice(0, 10)
+      : 'initial';
+
+    const usage = attr.bloodBagUsage && attr.bloodBagUsage.cycleKey === cycleKey
+      ? Number(attr.bloodBagUsage.count || 0)
+      : 0;
+
+    if (usage >= maxBagsPerNight) {
+      await transaction.rollback();
+      return res.status(400).json({
+        error: `Estoque da geladeira esgotado nesta noite (${usage}/${maxBagsPerNight} bolsas). Descanse para uma nova noite ou contrate o Médico Clandestino.`,
+      });
+    }
+
+    haven.attributes = {
+      ...attr,
+      bloodBagUsage: { cycleKey, count: usage + 1 },
+    };
+    await haven.save({ transaction });
+
     character.hunger = Math.max(0, character.hunger - 1);
-    await character.save();
+    await character.save({ transaction });
+
+    await transaction.commit();
 
     res.json({
       message: 'Você consumiu uma bolsa de sangue O- da geladeira do refúgio. Fome saciada em 1 ponto.',
       hunger: character.hunger
     });
   } catch (error) {
+    await transaction.rollback();
     console.error('Erro ao consumir bolsa de sangue:', error);
     res.status(500).json({ error: 'Erro ao consumir bolsa de sangue' });
   }

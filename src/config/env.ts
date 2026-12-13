@@ -25,6 +25,7 @@ export const JWT_SECRET: string = getJwtSecret();
 export const ALLOWED_ORIGINS: string[] = [
   "https://liragames.com.br",
   "https://www.liragames.com.br",
-  "http://localhost:3000",
-  "http://localhost:5173",
+  ...(process.env.NODE_ENV !== "production"
+    ? ["http://localhost:3000", "http://localhost:5173"]
+    : []),
 ];

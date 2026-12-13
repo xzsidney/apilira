@@ -1,11 +1,12 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
+const authMiddleware_1 = require("../middlewares/authMiddleware");
 const StoryController_1 = require("../controllers/StoryController");
 const router = (0, express_1.Router)();
 router.get('/themes', StoryController_1.listStoryThemes);
 router.get('/adventures', StoryController_1.listAdventures);
-router.get('/adventures/:adventureId/progress/:characterId', StoryController_1.getCharacterProgress);
-router.post('/adventures/reset', StoryController_1.resetAdventure);
-router.post('/adventures/choice', StoryController_1.processChoice);
+router.get('/adventures/:adventureId/progress/:characterId', authMiddleware_1.authMiddleware, StoryController_1.getCharacterProgress);
+router.post('/adventures/reset', authMiddleware_1.authMiddleware, StoryController_1.resetAdventure);
+router.post('/adventures/choice', authMiddleware_1.authMiddleware, StoryController_1.processChoice);
 exports.default = router;

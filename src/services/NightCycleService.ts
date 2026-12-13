@@ -1,4 +1,5 @@
 import { 
+  sequelize,
   CharacterVampire, 
   DefinitionLocation, 
   CharacterHaven,
@@ -231,104 +232,118 @@ export class NightCycleService {
       throw new NightCycleError(400, 'Meio de transporte inválido.');
     }
 
-    const [character, targetLocation] = await Promise.all([
-      CharacterVampire.findByPk(characterId),
-      DefinitionLocation.findByPk(toLocationId)
-    ]);
+    const travelOutcome = await sequelize.transaction(async (t) => {
+      const [character, targetLocation] = await Promise.all([
+        CharacterVampire.findByPk(characterId, { transaction: t, lock: t.LOCK.UPDATE }),
+        DefinitionLocation.findByPk(toLocationId, { transaction: t })
+      ]);
 
-    if (!character) {
-      throw new NightCycleError(404, 'Personagem não encontrado.');
-    }
-    if (!targetLocation || targetLocation.level !== 3) {
-      throw new NightCycleError(404, 'Bairro de destino não encontrado.');
-    }
+      if (!character) {
+        throw new NightCycleError(404, 'Personagem não encontrado.');
+      }
+      if (!targetLocation || targetLocation.level !== 3) {
+        throw new NightCycleError(404, 'Bairro de destino não encontrado.');
+      }
 
-    if ((character.nightMinutesSpent || 0) >= 600) {
-      if (!character.isRestingInHaven) {
+      if ((character.nightMinutesSpent || 0) >= 600) {
+        if (!character.isRestingInHaven) {
+          throw new NightCycleError(
+            400,
+            'O Sol já raiou em Nocturna (06:00)! Use um Abrigo Temporário ou o Retorno de Emergência ao Refúgio.'
+          );
+        }
         throw new NightCycleError(
           400,
-          'O Sol já raiou em Nocturna (06:00)! Use um Abrigo Temporário ou o Retorno de Emergência ao Refúgio.'
+          'Ainda é dia em Nocturna (06:00). Desperte para uma Nova Noite antes de sair às ruas.'
         );
       }
-      throw new NightCycleError(
-        400,
-        'Ainda é dia em Nocturna (06:00). Desperte para uma Nova Noite antes de sair às ruas.'
-      );
-    }
 
-    const activeMission = await CharacterActiveMission.findOne({
-      where: { characterId, status: 'IN_PROGRESS' }
+      const activeMission = await CharacterActiveMission.findOne({
+        where: { characterId, status: 'IN_PROGRESS' },
+        transaction: t
+      });
+      if (activeMission) {
+        throw new NightCycleError(
+          400,
+          'Você possui uma operação em andamento. Conclua ou cancele a operação antes de se deslocar.'
+        );
+      }
+
+      const totalHealthDmg = (character.healthDamageSuperficial || 0) + (character.healthDamageAggravated || 0);
+      if (totalHealthDmg >= (character.healthMax || 4)) {
+        throw new NightCycleError(
+          403,
+          'Você está gravemente ferido (Vitalidade esgotada) e não pode andar pela cidade. Retorne ao Refúgio para se curar ou procure um médico.'
+        );
+      }
+
+      const transit = await this.calculateTransit(
+        character.currentLocationId || null,
+        toLocationId,
+        characterId
+      );
+      const modes = transit.modes || [];
+      const selectedMode = modes.find((m) => m.id === modeId);
+
+      if (!selectedMode) {
+        throw new NightCycleError(400, 'Modal de transporte indisponível para esta rota.');
+      }
+      if (!selectedMode.unlocked) {
+        throw new NightCycleError(
+          403,
+          selectedMode.lockedReason || 'Meio de transporte bloqueado para este personagem.'
+        );
+      }
+
+      const currentMoney = character.money || 0;
+      if (currentMoney < selectedMode.cost) {
+        throw new NightCycleError(
+          400,
+          `Saldo insuficiente para viajar de ${selectedMode.label} (necessário R$ ${selectedMode.cost}, saldo R$ ${currentMoney}).`
+        );
+      }
+
+      const distanceKm = transit.distanceKm ?? 0;
+
+      if (!transit.isSameDistrict) {
+        character.money = Math.max(0, currentMoney - selectedMode.cost);
+        character.nightMinutesSpent = (character.nightMinutesSpent || 0) + selectedMode.minutes;
+        character.currentLocationId = toLocationId;
+        character.isRestingInHaven = false;
+        character.emergencyHavenType = 'NONE';
+        await character.save({ transaction: t });
+      } else if (!character.currentLocationId) {
+        character.currentLocationId = toLocationId;
+        character.isRestingInHaven = false;
+        await character.save({ transaction: t });
+      }
+
+      const isSunHazardTriggered =
+        (character.nightMinutesSpent || 0) >= 600 && !character.isRestingInHaven;
+
+      return {
+        transit,
+        targetLocationName: targetLocation.name,
+        selectedMode,
+        distanceKm,
+        isSunHazardTriggered,
+        characterMoney: character.money,
+      };
     });
-    if (activeMission) {
-      throw new NightCycleError(
-        400,
-        'Você possui uma operação em andamento. Conclua ou cancele a operação antes de se deslocar.'
-      );
-    }
 
-    const totalHealthDmg = (character.healthDamageSuperficial || 0) + (character.healthDamageAggravated || 0);
-    if (totalHealthDmg >= (character.healthMax || 4)) {
-      throw new NightCycleError(
-        403,
-        'Você está gravemente ferido (Vitalidade esgotada) e não pode andar pela cidade. Retorne ao Refúgio para se curar ou procure um médico.'
-      );
-    }
-
-    const transit = await this.calculateTransit(
-      character.currentLocationId || null,
-      toLocationId,
-      characterId
-    );
-    const modes = transit.modes || [];
-    const selectedMode = modes.find((m) => m.id === modeId);
-
-    if (!selectedMode) {
-      throw new NightCycleError(400, 'Modal de transporte indisponível para esta rota.');
-    }
-    if (!selectedMode.unlocked) {
-      throw new NightCycleError(
-        403,
-        selectedMode.lockedReason || 'Meio de transporte bloqueado para este personagem.'
-      );
-    }
-
-    const currentMoney = character.money || 0;
-    if (currentMoney < selectedMode.cost) {
-      throw new NightCycleError(
-        400,
-        `Saldo insuficiente para viajar de ${selectedMode.label} (necessário R$ ${selectedMode.cost}, saldo R$ ${currentMoney}).`
-      );
-    }
-
-    const distanceKm = transit.distanceKm ?? 0;
-
-    if (!transit.isSameDistrict) {
-      character.money = Math.max(0, currentMoney - selectedMode.cost);
-      character.nightMinutesSpent = (character.nightMinutesSpent || 0) + selectedMode.minutes;
-      character.currentLocationId = toLocationId;
-      character.isRestingInHaven = false;
-      character.emergencyHavenType = 'NONE';
-      await character.save();
-    } else if (!character.currentLocationId) {
-      character.currentLocationId = toLocationId;
-      character.isRestingInHaven = false;
-      await character.save();
-    }
-
-    const isSunHazardTriggered =
-      (character.nightMinutesSpent || 0) >= 600 && !character.isRestingInHaven;
     const nightStatus = await this.getNightStatus(characterId);
+    const { transit, targetLocationName, selectedMode, distanceKm, isSunHazardTriggered, characterMoney } = travelOutcome;
 
     const message = transit.isSameDistrict
-      ? `Você já se encontra em ${targetLocation.name}.`
-      : `Deslocamento concluído até ${targetLocation.name} (${selectedMode.label}, +${selectedMode.minutes} min${selectedMode.cost > 0 ? `, -R$ ${selectedMode.cost}` : ''}).`;
+      ? `Você já se encontra em ${targetLocationName}.`
+      : `Deslocamento concluído até ${targetLocationName} (${selectedMode.label}, +${selectedMode.minutes} min${selectedMode.cost > 0 ? `, -R$ ${selectedMode.cost}` : ''}).`;
 
     return {
       success: true,
       message,
       travel: {
         fromLocationName: transit.fromLocationName,
-        toLocationName: targetLocation.name,
+        toLocationName: targetLocationName,
         distanceKm,
         modeId: selectedMode.id,
         modeLabel: selectedMode.label,
@@ -338,7 +353,7 @@ export class NightCycleService {
         isSunHazardTriggered
       },
       nightStatus,
-      characterMoney: character.money
+      characterMoney
     };
   }
 
@@ -510,68 +525,73 @@ export class NightCycleService {
     characterId: string,
     method: 'HAVEN_MEND' | 'CLANDESTINE_MEDIC' = 'HAVEN_MEND'
   ) {
-    const character = await CharacterVampire.findByPk(characterId);
-    if (!character) throw new NightCycleError(404, 'Personagem não encontrado');
+    return sequelize.transaction(async (t) => {
+      const character = await CharacterVampire.findByPk(characterId, {
+        transaction: t,
+        lock: t.LOCK.UPDATE,
+      });
+      if (!character) throw new NightCycleError(404, 'Personagem não encontrado');
 
-    if (character.healthDamageSuperficial === 0 && character.healthDamageAggravated === 0) {
+      if (character.healthDamageSuperficial === 0 && character.healthDamageAggravated === 0) {
+        return {
+          success: true,
+          method,
+          message: 'Sua Vitalidade já está intacta.',
+          character,
+        };
+      }
+
+      if (method === 'CLANDESTINE_MEDIC') {
+        const cost = (character.money || 0) >= 150 ? 150 : 0;
+        character.money = Math.max(0, (character.money || 0) - cost);
+        character.healthDamageSuperficial = 0;
+        character.healthDamageAggravated = Math.max(0, (character.healthDamageAggravated || 0) - 2);
+        await character.save({ transaction: t });
+        return {
+          success: true,
+          method,
+          costPaid: cost,
+          message:
+            cost > 0
+              ? `Médico Clandestino tratou seus ferimentos (-R$ ${cost}).`
+              : 'Atendimento médico de emergência realizado.',
+          character,
+        };
+      }
+
+      // HAVEN_MEND (Remendar Sangue V5)
+      if ((character.hunger || 0) >= 5) {
+        throw new NightCycleError(
+          400,
+          'Sua Fome está no limite (5/5). Alimente-se no Refúgio ou procure o Médico Clandestino.'
+        );
+      }
+
+      const diceRoll = Math.floor(Math.random() * 10) + 1;
+      const rouseSuccess = diceRoll >= 6;
+      if (!rouseSuccess) {
+        character.hunger = Math.min(5, (character.hunger || 0) + 1);
+      }
+
+      if ((character.healthDamageSuperficial || 0) > 0) {
+        character.healthDamageSuperficial = Math.max(0, character.healthDamageSuperficial - 2);
+      } else if ((character.healthDamageAggravated || 0) > 0) {
+        character.healthDamageAggravated = Math.max(0, character.healthDamageAggravated - 1);
+      }
+
+      await character.save({ transaction: t });
+
       return {
         success: true,
         method,
-        message: 'Sua Vitalidade já está intacta.',
+        diceRoll,
+        rouseSuccess,
+        message: rouseSuccess
+          ? `Você remendou seus ferimentos usando a Vitae sem aumentar a Fome (Rouse: ${diceRoll}).`
+          : `Você remendou seus ferimentos, mas a Fome aumentou para ${character.hunger}/5 (Rouse: ${diceRoll}).`,
         character,
       };
-    }
-
-    if (method === 'CLANDESTINE_MEDIC') {
-      const cost = (character.money || 0) >= 150 ? 150 : 0;
-      character.money = Math.max(0, (character.money || 0) - cost);
-      character.healthDamageSuperficial = 0;
-      character.healthDamageAggravated = Math.max(0, (character.healthDamageAggravated || 0) - 2);
-      await character.save();
-      return {
-        success: true,
-        method,
-        costPaid: cost,
-        message:
-          cost > 0
-            ? `Médico Clandestino tratou seus ferimentos (-R$ ${cost}).`
-            : 'Atendimento médico de emergência realizado.',
-        character,
-      };
-    }
-
-    // HAVEN_MEND (Remendar Sangue V5)
-    if ((character.hunger || 0) >= 5) {
-      throw new NightCycleError(
-        400,
-        'Sua Fome está no limite (5/5). Alimente-se no Refúgio ou procure o Médico Clandestino.'
-      );
-    }
-
-    const diceRoll = Math.floor(Math.random() * 10) + 1;
-    const rouseSuccess = diceRoll >= 6;
-    if (!rouseSuccess) {
-      character.hunger = Math.min(5, (character.hunger || 0) + 1);
-    }
-
-    if ((character.healthDamageSuperficial || 0) > 0) {
-      character.healthDamageSuperficial = Math.max(0, character.healthDamageSuperficial - 2);
-    } else if ((character.healthDamageAggravated || 0) > 0) {
-      character.healthDamageAggravated = Math.max(0, character.healthDamageAggravated - 1);
-    }
-
-    await character.save();
-
-    return {
-      success: true,
-      method,
-      diceRoll,
-      rouseSuccess,
-      message: rouseSuccess
-        ? `Você remendou seus ferimentos usando a Vitae sem aumentar a Fome (Rouse: ${diceRoll}).`
-        : `Você remendou seus ferimentos, mas a Fome aumentou para ${character.hunger}/5 (Rouse: ${diceRoll}).`,
-      character,
-    };
+    });
   }
 
   /**

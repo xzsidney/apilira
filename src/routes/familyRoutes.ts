@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { FamilyController } from '../controllers/familyController';
-import { authMiddleware } from '../middlewares/authMiddleware';
+import { authMiddleware, requireRole } from '../middlewares/authMiddleware';
 
 const router = Router();
 
@@ -22,14 +22,14 @@ router.post('/skills/buy', authMiddleware, FamilyController.buySkill);
 router.post('/skills/equip', authMiddleware, FamilyController.equipSkill);
 
 router.get('/tasks', FamilyController.getTasks);
-router.post('/tasks/complete', FamilyController.requestCompleteTask);
+router.post('/tasks/complete', authMiddleware, FamilyController.requestCompleteTask);
 
 // Batalhas e Masmorras
 router.get('/battle/active', FamilyController.getActiveBattle);
 
 // Loja e Recompensas Reais
 router.get('/shop', FamilyController.getShopItems);
-router.post('/shop/buy', FamilyController.buyItem);
+router.post('/shop/buy', authMiddleware, FamilyController.buyItem);
 
 // Radar da Casa e Vizinhança
 router.get('/locations', FamilyController.getLocations);
@@ -48,9 +48,9 @@ router.post('/stories/choice', authMiddleware, FamilyController.executeStoryChoi
 router.get('/feed', FamilyController.getFamilyFeed);
 
 // Rotas do Painel dos Pais / Mestre da Família
-router.get('/master/pending-tasks', FamilyController.getPendingTasks);
-router.post('/master/tasks/approve', FamilyController.approveTask);
-router.post('/master/tasks/reject', FamilyController.rejectTask);
-router.post('/master/tasks/create', FamilyController.createTask);
+router.get('/master/pending-tasks', authMiddleware, requireRole('MESTRE', 'ADMIN', 'LIRA'), FamilyController.getPendingTasks);
+router.post('/master/tasks/approve', authMiddleware, requireRole('MESTRE', 'ADMIN', 'LIRA'), FamilyController.approveTask);
+router.post('/master/tasks/reject', authMiddleware, requireRole('MESTRE', 'ADMIN', 'LIRA'), FamilyController.rejectTask);
+router.post('/master/tasks/create', authMiddleware, requireRole('MESTRE', 'ADMIN', 'LIRA'), FamilyController.createTask);
 
 export default router;

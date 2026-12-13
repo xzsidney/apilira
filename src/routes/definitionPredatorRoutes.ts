@@ -6,17 +6,17 @@ import {
   updateDefinitionPredator,
   deleteDefinitionPredator
 } from '../controllers/definitionPredatorController';
-import { authMiddleware } from '../middlewares/authMiddleware';
+import { authMiddleware, requireRole } from '../middlewares/authMiddleware';
 
 const router = Router();
 
 // Todas as rotas exigem autenticação
 router.use(authMiddleware);
 
-router.post('/', createDefinitionPredator);
+router.post('/', requireRole('MESTRE', 'ADMIN'), createDefinitionPredator);
 router.get('/', getAllDefinitionPredators);
 router.get('/:id', getDefinitionPredatorById);
-router.put('/:id', updateDefinitionPredator);
-router.delete('/:id', deleteDefinitionPredator);
+router.put('/:id', requireRole('MESTRE', 'ADMIN'), updateDefinitionPredator);
+router.delete('/:id', requireRole('MESTRE', 'ADMIN'), deleteDefinitionPredator);
 
 export default router;

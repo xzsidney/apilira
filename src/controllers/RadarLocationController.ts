@@ -16,6 +16,7 @@ import { Op } from 'sequelize';
 import { NightCycleService } from '../services/NightCycleService';
 import { ExplorationError, startDistrictExploration } from '../services/districtExplorationService';
 import { computeHeatDifficultyPenalty } from '../services/WorldDirectorService';
+import { AuthenticatedRequest, isAuthorizedForCharacter } from '../middlewares/authMiddleware';
 
 export const getRadarLocations = async (req: Request, res: Response) => {
   try {
@@ -179,6 +180,14 @@ export const exploreLocation = async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'locationId e characterId são obrigatórios' });
     }
 
+    const charOwner = await CharacterVampire.findByPk(String(characterId), { attributes: ['id', 'userId', 'isNpc'] });
+    if (!charOwner) {
+      return res.status(404).json({ error: 'Personagem não encontrado' });
+    }
+    if (!isAuthorizedForCharacter(req as AuthenticatedRequest, charOwner)) {
+      return res.status(403).json({ error: 'Acesso negado: este personagem não pertence ao seu usuário.' });
+    }
+
     const location = await DefinitionLocation.findByPk(locationId);
     if (!location) {
       return res.status(404).json({ error: 'Localização não encontrada' });
@@ -217,6 +226,14 @@ export const discoverLocation = async (req: Request, res: Response) => {
 
     if (!locationId || !characterId) {
       return res.status(400).json({ error: 'locationId e characterId são obrigatórios' });
+    }
+
+    const charOwner = await CharacterVampire.findByPk(characterId, { attributes: ['id', 'userId', 'isNpc'] });
+    if (!charOwner) {
+      return res.status(404).json({ error: 'Personagem não encontrado' });
+    }
+    if (!isAuthorizedForCharacter(req as AuthenticatedRequest, charOwner)) {
+      return res.status(403).json({ error: 'Acesso negado: este personagem não pertence ao seu usuário.' });
     }
 
     const newStatus = status === 'DISCOVERED' ? 'DISCOVERED' : 'RUMOR';
@@ -265,6 +282,9 @@ export const startReconMission = async (req: Request, res: Response) => {
       ]
     });
     if (!character) return res.status(404).json({ error: 'Personagem não encontrado' });
+    if (!isAuthorizedForCharacter(req as AuthenticatedRequest, character)) {
+      return res.status(403).json({ error: 'Acesso negado: este personagem não pertence ao seu usuário.' });
+    }
 
     // Bloqueia se já for dia
     if ((character.nightMinutesSpent || 0) >= 600) {
@@ -455,6 +475,17 @@ export const startExploreRun = async (req: Request, res: Response) => {
   try {
     const { locationId } = req.params;
     const { characterId } = req.body;
+
+    if (!characterId) {
+      return res.status(400).json({ error: 'characterId é obrigatório' });
+    }
+    const charOwner = await CharacterVampire.findByPk(String(characterId), { attributes: ['id', 'userId', 'isNpc'] });
+    if (!charOwner) {
+      return res.status(404).json({ error: 'Personagem não encontrado' });
+    }
+    if (!isAuthorizedForCharacter(req as AuthenticatedRequest, charOwner)) {
+      return res.status(403).json({ error: 'Acesso negado: este personagem não pertence ao seu usuário.' });
+    }
 
     const result = await startDistrictExploration(String(characterId || ''), String(locationId || ''));
     return res.status(201).json(result);

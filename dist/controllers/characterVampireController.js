@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.establishInitialHaven = exports.upgradeHaven = exports.consumeHavenBloodBag = exports.hireRetainer = exports.getCharacterActivityLogs = exports.toggleEquipEquipment = exports.buyEquipment = exports.awakenCharacterVampire = exports.deleteCharacterVampire = exports.updateCharacterVampire = exports.getAllCharacterVampiresByUser = exports.getCharacterVampireById = exports.createCharacterVampire = exports.getAvailableSires = void 0;
+const authMiddleware_1 = require("../middlewares/authMiddleware");
 const models_1 = require("../models");
 const sequelize_1 = require("sequelize");
 const CharacterVampire_1 = require("../models/CharacterVampire");
@@ -12,16 +13,13 @@ const CharacterVampireMeritFlaw_1 = require("../models/CharacterVampireMeritFlaw
 const CharacterVampireBackground_1 = require("../models/CharacterVampireBackground");
 const CharacterVampireEquipment_1 = require("../models/CharacterVampireEquipment");
 const models_2 = require("../models");
-function isAuthorizedForCharacter(req, character, allowNpcRead = false) {
-    const authReq = req;
-    if (authReq.userRole === 'MESTRE' || authReq.userRole === 'ADMIN') {
-        return true;
-    }
-    if (allowNpcRead && character.isNpc) {
-        return true;
-    }
-    return Boolean(authReq.userId && character.userId && character.userId === authReq.userId);
-}
+// Limite de segurança de atributos/perícias/disciplinas para evolução de jogador
+const clampStatValue = (val, min = 0, max = 5) => {
+    const n = Number(val);
+    if (!Number.isFinite(n))
+        return min;
+    return Math.max(min, Math.min(max, Math.floor(n)));
+};
 const getAvailableSires = async (req, res) => {
     try {
         const { clanId } = req.query;
@@ -68,10 +66,18 @@ const createCharacterVampire = async (req, res) => {
         characterData.userId = userId;
         // Segurança (Regras Fixas Imutáveis na Criação de Neófitos)
         characterData.generation = 12;
-        if (characterData.money === undefined || characterData.money === null || Number(characterData.money) <= 0) {
+        characterData.isRestingInHaven = false;
+        if (!(0, authMiddleware_1.isNarratorOrAdmin)(authReq)) {
+            characterData.isNpc = false;
+            characterData.money = 500;
+            characterData.experienceTotal = 0;
+            characterData.experienceSpent = 0;
+            characterData.humanity = 7;
+            characterData.hunger = 1;
+        }
+        else if (characterData.money === undefined || characterData.money === null || Number(characterData.money) <= 0) {
             characterData.money = 500;
         }
-        characterData.isRestingInHaven = false;
         // Busca a Potência de Sangue nível 1 para garantir o ID correto
         const bp1 = await models_2.DefinitionBloodPotency.findOne({ where: { level: 1 } });
         if (bp1) {
@@ -185,7 +191,7 @@ const getCharacterVampireById = async (req, res) => {
         if (!character) {
             return res.status(404).json({ error: 'Personagem não encontrado' });
         }
-        if (!isAuthorizedForCharacter(req, character, true)) {
+        if (!(0, authMiddleware_1.isAuthorizedForCharacter)(req, character, true)) {
             return res.status(403).json({ error: 'Acesso negado: este personagem não pertence ao seu usuário.' });
         }
         res.json(character);
@@ -233,24 +239,37 @@ const updateCharacterVampire = async (req, res) => {
             await transaction.rollback();
             return res.status(404).json({ error: 'Personagem não encontrado' });
         }
-        if (!isAuthorizedForCharacter(req, character)) {
+        if (!(0, authMiddleware_1.isAuthorizedForCharacter)(req, character)) {
             await transaction.rollback();
             return res.status(403).json({ error: 'Acesso negado: você não tem permissão para editar este personagem.' });
         }
-        await character.update({
-            name, concept, sire, ambition, desire, history, avatarUrl,
-            experienceTotal, experienceSpent,
-            healthMax, healthDamageSuperficial, healthDamageAggravated,
-            willpowerMax, willpowerDamageSuperficial, willpowerDamageAggravated,
-            humanity, hunger, bloodPotencyId, resonanceId, money
-        }, { transaction });
+        const isAdminOrMaster = (0, authMiddleware_1.isNarratorOrAdmin)(req);
+        if (isAdminOrMaster) {
+            await character.update({
+                name, concept, sire, ambition, desire, history, avatarUrl,
+                experienceTotal, experienceSpent,
+                healthMax, healthDamageSuperficial, healthDamageAggravated,
+                willpowerMax, willpowerDamageSuperficial, willpowerDamageAggravated,
+                humanity, hunger, bloodPotencyId, resonanceId, money
+            }, { transaction });
+        }
+        else {
+            // Jogador só pode editar bio e gastar XP já conquistado (nunca editar dinheiro, vida, fome, humanidade ou XP total)
+            const safeExpSpent = experienceSpent !== undefined
+                ? Math.max(character.experienceSpent || 0, Math.min(character.experienceTotal || 0, Number(experienceSpent) || 0))
+                : character.experienceSpent;
+            await character.update({
+                name, concept, sire, ambition, desire, history, avatarUrl,
+                experienceSpent: safeExpSpent,
+            }, { transaction });
+        }
         // Atualiza coleções filhas se fornecidas
         if (attributes) {
             await CharacterVampireAttribute_1.CharacterVampireAttribute.destroy({ where: { characterVampireId: id }, transaction });
             const mapped = attributes.map((a) => ({
                 characterVampireId: id,
                 definitionAttributeId: a.definitionAttributeId,
-                value: a.value
+                value: isAdminOrMaster ? a.value : clampStatValue(a.value, 1, 5)
             }));
             await CharacterVampireAttribute_1.CharacterVampireAttribute.bulkCreate(mapped, { transaction });
         }
@@ -259,7 +278,7 @@ const updateCharacterVampire = async (req, res) => {
             const mapped = skills.map((s) => ({
                 characterVampireId: id,
                 definitionSkillId: s.definitionSkillId,
-                value: s.value,
+                value: isAdminOrMaster ? s.value : clampStatValue(s.value, 0, 5),
                 specialty: s.specialty
             }));
             await CharacterVampireSkill_1.CharacterVampireSkill.bulkCreate(mapped, { transaction });
@@ -269,7 +288,7 @@ const updateCharacterVampire = async (req, res) => {
             const mapped = disciplines.map((d) => ({
                 characterVampireId: id,
                 definitionDisciplineId: d.definitionDisciplineId,
-                value: d.value
+                value: isAdminOrMaster ? d.value : clampStatValue(d.value, 0, 5)
             }));
             await CharacterVampireDiscipline_1.CharacterVampireDiscipline.bulkCreate(mapped, { transaction });
         }
@@ -309,7 +328,7 @@ const deleteCharacterVampire = async (req, res) => {
         if (!character) {
             return res.status(404).json({ error: 'Personagem não encontrado' });
         }
-        if (!isAuthorizedForCharacter(req, character)) {
+        if (!(0, authMiddleware_1.isAuthorizedForCharacter)(req, character)) {
             return res.status(403).json({ error: 'Acesso negado: você não tem permissão para excluir este personagem.' });
         }
         // A deleção em cascata (ON DELETE CASCADE) do banco cuidará das tabelas filhas!
@@ -329,7 +348,7 @@ const awakenCharacterVampire = async (req, res) => {
         if (!character) {
             return res.status(404).json({ message: 'Personagem nao encontrado' });
         }
-        if (!isAuthorizedForCharacter(req, character)) {
+        if (!(0, authMiddleware_1.isAuthorizedForCharacter)(req, character)) {
             return res.status(403).json({ error: 'Acesso negado: este personagem não pertence ao seu usuário.' });
         }
         if (character.isAwake) {
@@ -368,7 +387,7 @@ const buyEquipment = async (req, res) => {
             await transaction.rollback();
             return res.status(404).json({ error: 'Personagem não encontrado.' });
         }
-        if (!isAuthorizedForCharacter(req, character)) {
+        if (!(0, authMiddleware_1.isAuthorizedForCharacter)(req, character)) {
             await transaction.rollback();
             return res.status(403).json({ error: 'Acesso negado: este personagem não pertence ao seu usuário.' });
         }
@@ -453,7 +472,7 @@ const toggleEquipEquipment = async (req, res) => {
         const character = await CharacterVampire_1.CharacterVampire.findByPk(id, { attributes: ['id', 'userId'] });
         if (!character)
             return res.status(404).json({ error: 'Personagem não encontrado.' });
-        if (!isAuthorizedForCharacter(req, character)) {
+        if (!(0, authMiddleware_1.isAuthorizedForCharacter)(req, character)) {
             return res.status(403).json({ error: 'Acesso negado: este personagem não pertence ao seu usuário.' });
         }
         const existing = await CharacterVampireEquipment_1.CharacterVampireEquipment.findOne({
@@ -477,7 +496,7 @@ const getCharacterActivityLogs = async (req, res) => {
         const character = await CharacterVampire_1.CharacterVampire.findByPk(id, { attributes: ['id', 'userId', 'isNpc'] });
         if (!character)
             return res.status(404).json({ error: 'Personagem não encontrado.' });
-        if (!isAuthorizedForCharacter(req, character, true)) {
+        if (!(0, authMiddleware_1.isAuthorizedForCharacter)(req, character, true)) {
             return res.status(403).json({ error: 'Acesso negado: este personagem não pertence ao seu usuário.' });
         }
         const logs = await models_2.CharacterActivityLog.findAll({
@@ -552,11 +571,21 @@ const getCharacterActivityLogs = async (req, res) => {
 };
 exports.getCharacterActivityLogs = getCharacterActivityLogs;
 // --- HAVEN & RETAINERS MANAGEMENT ---
+const RETAINER_PRICE_MAP = {
+    ret_guard: 4000,
+    ret_hacker: 5000,
+    ret_medic: 6000,
+    ret_driver: 4500,
+};
 const hireRetainer = async (req, res) => {
     const transaction = await models_1.sequelize.transaction();
     try {
         const { id } = req.params;
-        const { retainerId, cost } = req.body;
+        const { retainerId } = req.body;
+        if (!retainerId || typeof retainerId !== 'string' || !(retainerId in RETAINER_PRICE_MAP)) {
+            await transaction.rollback();
+            return res.status(400).json({ error: 'Especialista inválido.' });
+        }
         const character = await CharacterVampire_1.CharacterVampire.findByPk(id, {
             transaction,
             lock: transaction.LOCK.UPDATE,
@@ -565,11 +594,11 @@ const hireRetainer = async (req, res) => {
             await transaction.rollback();
             return res.status(404).json({ error: 'Personagem não encontrado' });
         }
-        if (!isAuthorizedForCharacter(req, character)) {
+        if (!(0, authMiddleware_1.isAuthorizedForCharacter)(req, character)) {
             await transaction.rollback();
             return res.status(403).json({ error: 'Acesso negado: este personagem não pertence ao seu usuário.' });
         }
-        const price = Number(cost) || 5000;
+        const price = RETAINER_PRICE_MAP[retainerId];
         if ((character.money || 0) < price) {
             await transaction.rollback();
             return res.status(400).json({ error: 'Saldo insuficiente em carteira.' });
@@ -614,35 +643,9 @@ const hireRetainer = async (req, res) => {
 };
 exports.hireRetainer = hireRetainer;
 const consumeHavenBloodBag = async (req, res) => {
-    try {
-        const { id } = req.params;
-        const character = await CharacterVampire_1.CharacterVampire.findByPk(id);
-        if (!character)
-            return res.status(404).json({ error: 'Personagem não encontrado' });
-        if (!isAuthorizedForCharacter(req, character)) {
-            return res.status(403).json({ error: 'Acesso negado: este personagem não pertence ao seu usuário.' });
-        }
-        if (character.hunger <= 0) {
-            return res.status(400).json({ error: 'Sua fome já está saciada (Fome 0).' });
-        }
-        character.hunger = Math.max(0, character.hunger - 1);
-        await character.save();
-        res.json({
-            message: 'Você consumiu uma bolsa de sangue O- da geladeira do refúgio. Fome saciada em 1 ponto.',
-            hunger: character.hunger
-        });
-    }
-    catch (error) {
-        console.error('Erro ao consumir bolsa de sangue:', error);
-        res.status(500).json({ error: 'Erro ao consumir bolsa de sangue' });
-    }
-};
-exports.consumeHavenBloodBag = consumeHavenBloodBag;
-const upgradeHaven = async (req, res) => {
     const transaction = await models_1.sequelize.transaction();
     try {
         const { id } = req.params;
-        const { type } = req.body; // 'security' or 'luxury'
         const character = await CharacterVampire_1.CharacterVampire.findByPk(id, {
             transaction,
             lock: transaction.LOCK.UPDATE,
@@ -651,7 +654,86 @@ const upgradeHaven = async (req, res) => {
             await transaction.rollback();
             return res.status(404).json({ error: 'Personagem não encontrado' });
         }
-        if (!isAuthorizedForCharacter(req, character)) {
+        if (!(0, authMiddleware_1.isAuthorizedForCharacter)(req, character)) {
+            await transaction.rollback();
+            return res.status(403).json({ error: 'Acesso negado: este personagem não pertence ao seu usuário.' });
+        }
+        const haven = await models_2.CharacterHaven.findOne({
+            where: { characterId: id },
+            transaction,
+            lock: transaction.LOCK.UPDATE,
+        });
+        if (!haven) {
+            await transaction.rollback();
+            return res.status(400).json({ error: 'Você precisa estabelecer um Refúgio antes de usar a geladeira médica.' });
+        }
+        if (character.hunger <= 0) {
+            await transaction.rollback();
+            return res.status(400).json({ error: 'Sua fome já está saciada (Fome 0).' });
+        }
+        const attr = haven.attributes || {};
+        const retainers = Array.isArray(attr.retainers) ? attr.retainers : [];
+        const maxBagsPerNight = retainers.includes('ret_medic') ? 2 : 1;
+        const cycleKey = character.lastNightCycleDate
+            ? new Date(character.lastNightCycleDate).toISOString().slice(0, 10)
+            : 'initial';
+        const usage = attr.bloodBagUsage && attr.bloodBagUsage.cycleKey === cycleKey
+            ? Number(attr.bloodBagUsage.count || 0)
+            : 0;
+        if (usage >= maxBagsPerNight) {
+            await transaction.rollback();
+            return res.status(400).json({
+                error: `Estoque da geladeira esgotado nesta noite (${usage}/${maxBagsPerNight} bolsas). Descanse para uma nova noite ou contrate o Médico Clandestino.`,
+            });
+        }
+        haven.attributes = {
+            ...attr,
+            bloodBagUsage: { cycleKey, count: usage + 1 },
+        };
+        await haven.save({ transaction });
+        character.hunger = Math.max(0, character.hunger - 1);
+        await character.save({ transaction });
+        await transaction.commit();
+        res.json({
+            message: 'Você consumiu uma bolsa de sangue O- da geladeira do refúgio. Fome saciada em 1 ponto.',
+            hunger: character.hunger
+        });
+    }
+    catch (error) {
+        await transaction.rollback();
+        console.error('Erro ao consumir bolsa de sangue:', error);
+        res.status(500).json({ error: 'Erro ao consumir bolsa de sangue' });
+    }
+};
+exports.consumeHavenBloodBag = consumeHavenBloodBag;
+const HAVEN_UPGRADE_FIELD_MAP = {
+    security: 'securityLevel',
+    luxury: 'luxuryLevel',
+    obscurity: 'obscurityLevel',
+    size: 'sizeLevel',
+    escape_routes: 'escapeRoutesLevel',
+    network: 'networkLevel',
+    domain: 'domainLevel',
+};
+const upgradeHaven = async (req, res) => {
+    const transaction = await models_1.sequelize.transaction();
+    try {
+        const { id } = req.params;
+        const { type } = req.body;
+        if (!type || !(type in HAVEN_UPGRADE_FIELD_MAP)) {
+            await transaction.rollback();
+            return res.status(400).json({ error: 'Tipo de atributo do refúgio inválido.' });
+        }
+        const upgradeField = HAVEN_UPGRADE_FIELD_MAP[type];
+        const character = await CharacterVampire_1.CharacterVampire.findByPk(id, {
+            transaction,
+            lock: transaction.LOCK.UPDATE,
+        });
+        if (!character) {
+            await transaction.rollback();
+            return res.status(404).json({ error: 'Personagem não encontrado' });
+        }
+        if (!(0, authMiddleware_1.isAuthorizedForCharacter)(req, character)) {
             await transaction.rollback();
             return res.status(403).json({ error: 'Acesso negado: este personagem não pertence ao seu usuário.' });
         }
@@ -666,10 +748,15 @@ const upgradeHaven = async (req, res) => {
                 locationId: character.currentLocationId || '530d1b31-4171-4770-ae4a-5c12e84cba36',
                 securityLevel: 1,
                 luxuryLevel: 1,
+                obscurityLevel: 1,
+                sizeLevel: 1,
+                escapeRoutesLevel: 1,
+                networkLevel: 1,
+                domainLevel: 1,
                 attributes: { retainers: [] }
             }, { transaction });
         }
-        const currentLevel = type === 'security' ? haven.securityLevel : haven.luxuryLevel;
+        const currentLevel = Number(haven[upgradeField] ?? 1);
         if (currentLevel >= 5) {
             await transaction.rollback();
             return res.status(400).json({ error: 'Nível máximo atingido (Nível 5).' });
@@ -683,16 +770,12 @@ const upgradeHaven = async (req, res) => {
         }
         character.money = Math.max(0, (character.money || 0) - upgradeCost);
         await character.save({ transaction });
-        if (type === 'security') {
-            haven.securityLevel += 1;
-        }
-        else {
-            haven.luxuryLevel += 1;
-        }
+        const nextLevel = currentLevel + 1;
+        haven[upgradeField] = nextLevel;
         await haven.save({ transaction });
         await transaction.commit();
         res.json({
-            message: `Refúgio evoluído com sucesso para Nível ${type === 'security' ? haven.securityLevel : haven.luxuryLevel}!`,
+            message: `Refúgio evoluído com sucesso para Nível ${nextLevel}!`,
             haven,
             newMoney: character.money
         });

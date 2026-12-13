@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.gmRunMaintenance = exports.gmUpdateDistrictState = exports.gmListDistrictsState = exports.gmDeleteRule = exports.gmUpdateRule = exports.gmCreateRule = exports.gmListRules = exports.gmDeleteNews = exports.gmPublishManualNews = exports.getCharacterStatusTags = exports.getWorldDistrictsState = exports.getWorldNews = void 0;
 const sequelize_1 = require("sequelize");
 const models_1 = require("../models");
+const authMiddleware_1 = require("../middlewares/authMiddleware");
 const WorldDirectorService_1 = require("../services/WorldDirectorService");
 const getWorldNews = async (req, res) => {
     try {
@@ -72,6 +73,13 @@ const getCharacterStatusTags = async (req, res) => {
         const { id } = req.params;
         if (!id) {
             return res.status(400).json({ error: 'ID do personagem é obrigatório.' });
+        }
+        const character = await models_1.CharacterVampire.findByPk(id, { attributes: ['id', 'userId', 'isNpc'] });
+        if (!character) {
+            return res.status(404).json({ error: 'Personagem não encontrado.' });
+        }
+        if (!(0, authMiddleware_1.isAuthorizedForCharacter)(req, character)) {
+            return res.status(403).json({ error: 'Acesso negado: este personagem não pertence ao seu usuário.' });
         }
         await WorldDirectorService_1.WorldDirectorService.expireOverdueTags(id);
         const tags = await models_1.CharacterStatusTag.findAll({

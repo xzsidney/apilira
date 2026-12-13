@@ -6,17 +6,17 @@ import {
   updateDefinitionEquipment,
   deleteDefinitionEquipment
 } from '../controllers/definitionEquipmentController';
-import { authMiddleware } from '../middlewares/authMiddleware';
+import { authMiddleware, requireRole } from '../middlewares/authMiddleware';
 
 const router = Router();
 
 // Todas as rotas exigem autenticação
 router.use(authMiddleware);
 
-router.post('/', createDefinitionEquipment);
+router.post('/', requireRole('MESTRE', 'ADMIN'), createDefinitionEquipment);
 router.get('/', getAllDefinitionEquipments);
 router.get('/:id', getDefinitionEquipmentById);
-router.put('/:id', updateDefinitionEquipment);
-router.delete('/:id', deleteDefinitionEquipment);
+router.put('/:id', requireRole('MESTRE', 'ADMIN'), updateDefinitionEquipment);
+router.delete('/:id', requireRole('MESTRE', 'ADMIN'), deleteDefinitionEquipment);
 
 export default router;

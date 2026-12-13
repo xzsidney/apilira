@@ -2,11 +2,13 @@ import { Request, Response } from 'express';
 import { Op } from 'sequelize';
 import {
   CharacterStatusTag,
+  CharacterVampire,
   DefinitionLocation,
   WorldDirectorRule,
   WorldDistrictState,
   WorldNewsFeed,
 } from '../models';
+import { AuthenticatedRequest, isAuthorizedForCharacter } from '../middlewares/authMiddleware';
 import {
   computeHeatDifficultyPenalty,
   WorldDirectorService,
@@ -85,6 +87,14 @@ export const getCharacterStatusTags = async (req: Request, res: Response) => {
     const { id } = req.params;
     if (!id) {
       return res.status(400).json({ error: 'ID do personagem é obrigatório.' });
+    }
+
+    const character = await CharacterVampire.findByPk(id, { attributes: ['id', 'userId', 'isNpc'] });
+    if (!character) {
+      return res.status(404).json({ error: 'Personagem não encontrado.' });
+    }
+    if (!isAuthorizedForCharacter(req as AuthenticatedRequest, character)) {
+      return res.status(403).json({ error: 'Acesso negado: este personagem não pertence ao seu usuário.' });
     }
 
     await WorldDirectorService.expireOverdueTags(id);

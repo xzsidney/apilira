@@ -94,7 +94,7 @@ const profile = async (req, res) => {
             return res.status(401).json({ error: "Não autorizado" });
         }
         const user = await models_1.User.findByPk(req.userId, {
-            attributes: ['id', 'name', 'email', 'createdAt']
+            attributes: ['id', 'name', 'email', 'role', 'createdAt']
         });
         if (!user) {
             return res.status(404).json({ error: "Usuário não encontrado" });

@@ -6,17 +6,17 @@ import {
   updateDefinitionClan,
   deleteDefinitionClan
 } from '../controllers/definitionClanController';
-import { authMiddleware } from '../middlewares/authMiddleware';
+import { authMiddleware, requireRole } from '../middlewares/authMiddleware';
 
 const router = Router();
 
 // Todas as rotas exigem autenticação
 router.use(authMiddleware);
 
-router.post('/', createDefinitionClan);
+router.post('/', requireRole('MESTRE', 'ADMIN'), createDefinitionClan);
 router.get('/', getAllDefinitionClans);
 router.get('/:id', getDefinitionClanById);
-router.put('/:id', updateDefinitionClan);
-router.delete('/:id', deleteDefinitionClan);
+router.put('/:id', requireRole('MESTRE', 'ADMIN'), updateDefinitionClan);
+router.delete('/:id', requireRole('MESTRE', 'ADMIN'), deleteDefinitionClan);
 
 export default router;

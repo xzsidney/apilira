@@ -6,17 +6,17 @@ import {
   updateDefinitionMeritFlaw,
   deleteDefinitionMeritFlaw
 } from '../controllers/definitionMeritFlawController';
-import { authMiddleware } from '../middlewares/authMiddleware';
+import { authMiddleware, requireRole } from '../middlewares/authMiddleware';
 
 const router = Router();
 
 // Todas as rotas exigem autenticação
 router.use(authMiddleware);
 
-router.post('/', createDefinitionMeritFlaw);
+router.post('/', requireRole('MESTRE', 'ADMIN'), createDefinitionMeritFlaw);
 router.get('/', getAllDefinitionMeritFlaws);
 router.get('/:id', getDefinitionMeritFlawById);
-router.put('/:id', updateDefinitionMeritFlaw);
-router.delete('/:id', deleteDefinitionMeritFlaw);
+router.put('/:id', requireRole('MESTRE', 'ADMIN'), updateDefinitionMeritFlaw);
+router.delete('/:id', requireRole('MESTRE', 'ADMIN'), deleteDefinitionMeritFlaw);
 
 export default router;

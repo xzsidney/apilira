@@ -6,17 +6,17 @@ import {
   updateDefinitionSkill,
   deleteDefinitionSkill
 } from '../controllers/definitionSkillController';
-import { authMiddleware } from '../middlewares/authMiddleware';
+import { authMiddleware, requireRole } from '../middlewares/authMiddleware';
 
 const router = Router();
 
 // Todas as rotas de definição de habilidades exigem autenticação
 router.use(authMiddleware);
 
-router.post('/', createDefinitionSkill);
+router.post('/', requireRole('MESTRE', 'ADMIN'), createDefinitionSkill);
 router.get('/', getAllDefinitionSkills);
 router.get('/:id', getDefinitionSkillById);
-router.put('/:id', updateDefinitionSkill);
-router.delete('/:id', deleteDefinitionSkill);
+router.put('/:id', requireRole('MESTRE', 'ADMIN'), updateDefinitionSkill);
+router.delete('/:id', requireRole('MESTRE', 'ADMIN'), deleteDefinitionSkill);
 
 export default router;

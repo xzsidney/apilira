@@ -6,17 +6,17 @@ import {
   updateDefinitionAttribute,
   deleteDefinitionAttribute
 } from '../controllers/definitionAttributeController';
-import { authMiddleware } from '../middlewares/authMiddleware';
+import { authMiddleware, requireRole } from '../middlewares/authMiddleware';
 
 const router = Router();
 
 // Todas as rotas de definição de atributos exigem autenticação
 router.use(authMiddleware);
 
-router.post('/', createDefinitionAttribute);
+router.post('/', requireRole('MESTRE', 'ADMIN'), createDefinitionAttribute);
 router.get('/', getAllDefinitionAttributes);
 router.get('/:id', getDefinitionAttributeById);
-router.put('/:id', updateDefinitionAttribute);
-router.delete('/:id', deleteDefinitionAttribute);
+router.put('/:id', requireRole('MESTRE', 'ADMIN'), updateDefinitionAttribute);
+router.delete('/:id', requireRole('MESTRE', 'ADMIN'), deleteDefinitionAttribute);
 
 export default router;

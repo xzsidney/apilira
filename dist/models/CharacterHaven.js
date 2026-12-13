@@ -31,6 +31,36 @@ CharacterHaven.init({
         defaultValue: 1,
         allowNull: false,
     },
+    obscurityLevel: {
+        type: sequelize_1.DataTypes.INTEGER,
+        defaultValue: 1,
+        allowNull: false,
+        field: 'obscurity_level',
+    },
+    sizeLevel: {
+        type: sequelize_1.DataTypes.INTEGER,
+        defaultValue: 1,
+        allowNull: false,
+        field: 'size_level',
+    },
+    escapeRoutesLevel: {
+        type: sequelize_1.DataTypes.INTEGER,
+        defaultValue: 1,
+        allowNull: false,
+        field: 'escape_routes_level',
+    },
+    networkLevel: {
+        type: sequelize_1.DataTypes.INTEGER,
+        defaultValue: 1,
+        allowNull: false,
+        field: 'network_level',
+    },
+    domainLevel: {
+        type: sequelize_1.DataTypes.INTEGER,
+        defaultValue: 1,
+        allowNull: false,
+        field: 'domain_level',
+    },
     attributes: {
         type: sequelize_1.DataTypes.JSON,
         defaultValue: {},
@@ -39,6 +69,7 @@ CharacterHaven.init({
     sequelize: database_1.default,
     modelName: 'CharacterHaven',
     tableName: 'character_havens',
+    freezeTableName: true,
     timestamps: true,
 });
 exports.default = CharacterHaven;

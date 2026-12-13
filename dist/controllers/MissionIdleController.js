@@ -8,6 +8,7 @@ const NightCycleService_1 = require("../services/NightCycleService");
 const weatherService_1 = require("../services/weatherService");
 const missionRequirementsService_1 = require("../services/missionRequirementsService");
 const WorldDirectorService_1 = require("../services/WorldDirectorService");
+const authMiddleware_1 = require("../middlewares/authMiddleware");
 function inferStepEntity(action, missionDef) {
     const raw = (0, missionRequirementsService_1.normalizeTextKey)(`${action?.name || ''} ${action?.description || ''} ${missionDef?.category || ''}`);
     if (/(clube|boate)/.test(raw))
@@ -139,9 +140,15 @@ const cancelMission = async (req, res) => {
         const { activeMissionId } = req.body;
         if (!activeMissionId)
             return res.status(400).json({ error: 'Active mission ID required' });
-        const activeMission = await models_1.CharacterActiveMission.findByPk(activeMissionId);
+        const activeMission = await models_1.CharacterActiveMission.findByPk(activeMissionId, {
+            include: [{ model: models_1.CharacterVampire, as: 'CharacterVampire', attributes: ['id', 'userId', 'isNpc'] }]
+        });
         if (!activeMission)
             return res.status(404).json({ error: 'Active mission not found' });
+        const owner = activeMission.CharacterVampire;
+        if (owner && !(0, authMiddleware_1.isAuthorizedForCharacter)(req, owner)) {
+            return res.status(403).json({ error: 'Acesso negado: esta operação não pertence ao seu personagem.' });
+        }
         if (activeMission.status !== 'IN_PROGRESS')
             return res.status(400).json({ error: 'Only in-progress missions can be cancelled' });
         activeMission.status = 'CANCELLED';
@@ -160,6 +167,13 @@ const getActiveMission = async (req, res) => {
         if (!characterId) {
             return res.status(400).json({ error: 'Character ID is required' });
         }
+        const character = await models_1.CharacterVampire.findByPk(characterId);
+        if (!character) {
+            return res.status(404).json({ error: 'Character not found' });
+        }
+        if (!(0, authMiddleware_1.isAuthorizedForCharacter)(req, character)) {
+            return res.status(403).json({ error: 'Acesso negado: este personagem não pertence ao seu usuário.' });
+        }
         const activeMission = await models_1.CharacterActiveMission.findOne({
             where: {
                 characterId,
@@ -171,8 +185,7 @@ const getActiveMission = async (req, res) => {
         });
         if (!activeMission)
             return res.status(200).json(null);
-        const character = await models_1.CharacterVampire.findByPk(characterId);
-        const isSunHazard = character ? (character.nightMinutesSpent || 0) >= 600 : false;
+        const isSunHazard = (character.nightMinutesSpent || 0) >= 600;
         // Filter report logs based on time (hide future steps)
         const now = new Date();
         const startedAt = new Date(activeMission.startedAt);
@@ -705,6 +718,9 @@ const resolveMission = async (req, res) => {
         if (activeMission.status !== 'IN_PROGRESS')
             return res.status(400).json({ error: 'Mission is already resolved' });
         const character = activeMission.CharacterVampire;
+        if (character && !(0, authMiddleware_1.isAuthorizedForCharacter)(req, character)) {
+            return res.status(403).json({ error: 'Acesso negado: esta operação não pertence ao seu personagem.' });
+        }
         if (character && (character.nightMinutesSpent || 0) >= 600) {
             return res.status(400).json({
                 error: 'O Sol raiou em Nocturna (06:00)! Você está sob perigo imediato de queimação solar. É impossível finalizar operações na rua durante o dia — busque um abrigo imediatamente!'

@@ -31,8 +31,8 @@ export class CharacterService {
   /**
    * Aplica recompensas ou custos à ficha do personagem de forma unificada.
    */
-  static async applyImpact(characterId: string, impact: ImpactData) {
-    const character = await CharacterVampire.findByPk(characterId);
+  static async applyImpact(characterId: string, impact: ImpactData, transaction?: Transaction) {
+    const character = await CharacterVampire.findByPk(characterId, transaction ? { transaction } : undefined);
     if (!character) throw new Error('Personagem não encontrado');
 
     let updated = false;
@@ -107,32 +107,40 @@ export class CharacterService {
     }
 
     if (updated) {
-      await character.save();
+      await character.save(transaction ? { transaction } : undefined);
     }
 
     // BÔNUS DE ATRIBUTO (Se configurado)
     if (impact.attributeBonus && impact.attributeBonus.name && impact.attributeBonus.value) {
-      const defAttr = await DefinitionAttribute.findOne({ where: { name: impact.attributeBonus.name } });
+      const defAttr = await DefinitionAttribute.findOne({
+        where: { name: impact.attributeBonus.name },
+        ...(transaction ? { transaction } : {}),
+      });
       if (defAttr) {
         const [charAttr] = await CharacterVampireAttribute.findOrCreate({
           where: { characterVampireId: character.id, definitionAttributeId: defAttr.id },
-          defaults: { value: 1 }
+          defaults: { value: 1 },
+          ...(transaction ? { transaction } : {}),
         });
         charAttr.value = Math.min(5, charAttr.value + impact.attributeBonus.value);
-        await charAttr.save();
+        await charAttr.save(transaction ? { transaction } : undefined);
       }
     }
 
     // BÔNUS DE PERÍCIA (Se configurado)
     if (impact.skillBonus && impact.skillBonus.name && impact.skillBonus.value) {
-      const defSkill = await DefinitionSkill.findOne({ where: { name: impact.skillBonus.name } });
+      const defSkill = await DefinitionSkill.findOne({
+        where: { name: impact.skillBonus.name },
+        ...(transaction ? { transaction } : {}),
+      });
       if (defSkill) {
         const [charSkill] = await CharacterVampireSkill.findOrCreate({
           where: { characterVampireId: character.id, definitionSkillId: defSkill.id },
-          defaults: { value: 0 }
+          defaults: { value: 0 },
+          ...(transaction ? { transaction } : {}),
         });
         charSkill.value = Math.min(5, charSkill.value + impact.skillBonus.value);
-        await charSkill.save();
+        await charSkill.save(transaction ? { transaction } : undefined);
       }
     }
 
@@ -146,15 +154,16 @@ export class CharacterService {
     }
 
     for (const dropId of dropIds) {
-      const defEquip = await DefinitionEquipment.findByPk(dropId);
+      const defEquip = await DefinitionEquipment.findByPk(dropId, transaction ? { transaction } : undefined);
       if (defEquip) {
         const [charEquip, created] = await CharacterVampireEquipment.findOrCreate({
           where: { characterVampireId: character.id, definitionEquipmentId: defEquip.id },
-          defaults: { quantity: 1, equipped: false }
+          defaults: { quantity: 1, equipped: false },
+          ...(transaction ? { transaction } : {}),
         });
         if (!created) {
           charEquip.quantity += 1;
-          await charEquip.save();
+          await charEquip.save(transaction ? { transaction } : undefined);
         }
       }
     }
@@ -162,14 +171,15 @@ export class CharacterService {
     // PERDA / APREENSÃO DE EQUIPAMENTO
     if (impact.lostEquipmentId) {
       const charEquip = await CharacterVampireEquipment.findOne({
-        where: { characterVampireId: character.id, definitionEquipmentId: impact.lostEquipmentId }
+        where: { characterVampireId: character.id, definitionEquipmentId: impact.lostEquipmentId },
+        ...(transaction ? { transaction } : {}),
       });
       if (charEquip) {
         if (charEquip.quantity > 1) {
           charEquip.quantity -= 1;
-          await charEquip.save();
+          await charEquip.save(transaction ? { transaction } : undefined);
         } else {
-          await charEquip.destroy();
+          await charEquip.destroy(transaction ? { transaction } : undefined);
         }
       }
     }

@@ -8,7 +8,7 @@ router.get('/', getRadarLocations);
 router.get('/locations', getRadarLocations);
 router.post('/locations/:locationId/explore', authMiddleware, exploreLocation);
 router.post('/locations/:locationId/discover', authMiddleware, discoverLocation);
-router.post('/locations/:locationId/start-recon', startReconMission);
+router.post('/locations/:locationId/start-recon', authMiddleware, startReconMission);
 router.post('/locations/:locationId/explore-run', authMiddleware, startExploreRun);
 
 export default router;

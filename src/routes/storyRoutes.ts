@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { authMiddleware } from '../middlewares/authMiddleware';
 import { 
   listAdventures, 
   listStoryThemes,
@@ -11,8 +12,8 @@ const router = Router();
 
 router.get('/themes', listStoryThemes);
 router.get('/adventures', listAdventures);
-router.get('/adventures/:adventureId/progress/:characterId', getCharacterProgress);
-router.post('/adventures/reset', resetAdventure);
-router.post('/adventures/choice', processChoice);
+router.get('/adventures/:adventureId/progress/:characterId', authMiddleware, getCharacterProgress);
+router.post('/adventures/reset', authMiddleware, resetAdventure);
+router.post('/adventures/choice', authMiddleware, processChoice);
 
 export default router;

@@ -23,6 +23,7 @@ exports.JWT_SECRET = getJwtSecret();
 exports.ALLOWED_ORIGINS = [
     "https://liragames.com.br",
     "https://www.liragames.com.br",
-    "http://localhost:3000",
-    "http://localhost:5173",
+    ...(process.env.NODE_ENV !== "production"
+        ? ["http://localhost:3000", "http://localhost:5173"]
+        : []),
 ];

@@ -878,25 +878,32 @@ export const finishCombatSession = async (req: AuthenticatedRequest, res: Respon
       return res.status(400).json({ error: 'combatSessionId e outcome (VICTORY/DEFEAT) são obrigatórios.' });
     }
 
-    const session = await CharacterCombatSession.findByPk(combatSessionId);
-    if (!session) {
-      return res.status(404).json({ error: 'Sessão de combate não encontrada.' });
-    }
-    if (session.status !== 'ACTIVE') {
-      return res.status(409).json({ error: 'Esta sessão de combate já foi finalizada.' });
-    }
-
-    const character = await CharacterVampire.findByPk(session.characterVampireId);
-    if (!character) {
-      return res.status(404).json({ error: 'Personagem não encontrado.' });
-    }
-    if (!isAuthorizedForCharacter(req, character)) {
-      return res.status(403).json({ error: 'Acesso negado: este personagem não pertence ao seu usuário.' });
-    }
-
     const softKilledNpcs: string[] = [];
+    let characterVitals: Record<string, unknown> | null = null;
 
-    await sequelize.transaction(async (t) => {
+    const txResult = await sequelize.transaction(async (t) => {
+      const session = await CharacterCombatSession.findByPk(combatSessionId, {
+        transaction: t,
+        lock: t.LOCK.UPDATE,
+      });
+      if (!session) {
+        return { errorStatus: 404, error: 'Sessão de combate não encontrada.' } as const;
+      }
+      if (session.status !== 'ACTIVE') {
+        return { errorStatus: 409, error: 'Esta sessão de combate já foi finalizada.' } as const;
+      }
+
+      const character = await CharacterVampire.findByPk(session.characterVampireId, {
+        transaction: t,
+        lock: t.LOCK.UPDATE,
+      });
+      if (!character) {
+        return { errorStatus: 404, error: 'Personagem não encontrado.' } as const;
+      }
+      if (!isAuthorizedForCharacter(req, character)) {
+        return { errorStatus: 403, error: 'Acesso negado: este personagem não pertence ao seu usuário.' } as const;
+      }
+
       // 1. Persistir estado real de Vitalidade (convertendo HP da Arena 10+Vigor para caixas V5), Força de Vontade e Fome
       if (playerState && typeof playerState === 'object') {
         const maxBoxes = Math.max(4, Number(character.healthMax || 4));
@@ -927,16 +934,26 @@ export const finishCombatSession = async (req: AuthenticatedRequest, res: Respon
         await character.save({ transaction: t });
       }
 
-      // 2. Soft-Death de NPCs reais derrotados (se não protegidos)
-      if (outcome === 'VICTORY' && Array.isArray(defeatedEnemyIds) && defeatedEnemyIds.length > 0) {
+      // 2. Soft-Death apenas de NPCs que realmente pertencem à sessão (nunca em TRAINING)
+      const sessionEnemies = Array.isArray(session.enemiesJson) ? session.enemiesJson : [];
+      const validSessionEnemyIds = new Set(
+        sessionEnemies.map((e: any) => String(e?.id || '')).filter(Boolean)
+      );
+      const allowedDefeatedIds =
+        session.contextType !== 'TRAINING' && Array.isArray(defeatedEnemyIds)
+          ? defeatedEnemyIds.map(String).filter((id) => validSessionEnemyIds.has(id))
+          : [];
+
+      if (outcome === 'VICTORY' && allowedDefeatedIds.length > 0) {
         const npcTargets = await CharacterVampire.findAll({
           where: {
-            id: { [Op.in]: defeatedEnemyIds.map(String) },
+            id: { [Op.in]: allowedDefeatedIds },
             isNpc: true,
             isProtected: false,
             status: { [Op.ne]: 'DEAD' },
           },
           transaction: t,
+          lock: t.LOCK.UPDATE,
         });
         for (const npc of npcTargets) {
           npc.status = 'DEAD';
@@ -952,6 +969,7 @@ export const finishCombatSession = async (req: AuthenticatedRequest, res: Respon
       if (session.contextType === 'AFK_MISSION' && session.contextRefId) {
         const activeMission = await CharacterActiveMission.findByPk(session.contextRefId, {
           transaction: t,
+          lock: t.LOCK.UPDATE,
         });
         if (activeMission && activeMission.reportJson) {
           try {
@@ -973,7 +991,7 @@ export const finishCombatSession = async (req: AuthenticatedRequest, res: Respon
       session.resultJson = {
         outcome,
         playerState,
-        defeatedEnemyIds,
+        defeatedEnemyIds: allowedDefeatedIds,
         softKilledNpcs,
         combatLogSummary: Array.isArray(combatLogSummary) ? combatLogSummary.slice(0, 20) : [],
       };
@@ -991,20 +1009,27 @@ export const finishCombatSession = async (req: AuthenticatedRequest, res: Respon
         },
         t
       );
-    });
 
-    return res.status(200).json({
-      success: true,
-      outcome,
-      softKilledNpcs,
-      characterVitals: {
+      characterVitals = {
         healthMax: character.healthMax,
         healthDamageSuperficial: character.healthDamageSuperficial,
         healthDamageAggravated: character.healthDamageAggravated,
         willpowerMax: character.willpowerMax,
         willpowerDamageSuperficial: character.willpowerDamageSuperficial,
         hunger: character.hunger,
-      },
+      };
+      return { ok: true } as const;
+    });
+
+    if ('errorStatus' in txResult && typeof txResult.errorStatus === 'number') {
+      return res.status(txResult.errorStatus).json({ error: txResult.error });
+    }
+
+    return res.status(200).json({
+      success: true,
+      outcome,
+      softKilledNpcs,
+      characterVitals,
     });
   } catch (error) {
     console.error('Error finishing combat session:', error);

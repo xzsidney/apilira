@@ -5,6 +5,7 @@ const sequelize_1 = require("sequelize");
 const models_1 = require("../models");
 const CharacterService_1 = require("../services/CharacterService");
 const WorldDirectorService_1 = require("../services/WorldDirectorService");
+const authMiddleware_1 = require("../middlewares/authMiddleware");
 const STORY_NODE_INCLUDE = [
     { model: models_1.DefinitionStoryTheme, as: 'theme' },
     {
@@ -137,6 +138,13 @@ const getCharacterProgress = async (req, res) => {
         if (!characterId || !adventureId) {
             return res.status(400).json({ error: 'Character ID and Adventure ID are required' });
         }
+        const characterCheck = await models_1.CharacterVampire.findByPk(characterId, { attributes: ['id', 'userId', 'isNpc'] });
+        if (!characterCheck) {
+            return res.status(404).json({ error: 'Character not found' });
+        }
+        if (!(0, authMiddleware_1.isAuthorizedForCharacter)(req, characterCheck)) {
+            return res.status(403).json({ error: 'Acesso negado: este personagem não pertence ao seu usuário.' });
+        }
         const adventure = await models_1.DefinitionStoryAdventure.findByPk(adventureId);
         if (!adventure) {
             return res.status(404).json({ error: 'Aventura não encontrada' });
@@ -214,6 +222,13 @@ const resetAdventure = async (req, res) => {
         const { characterId, adventureId } = req.body;
         if (!characterId || !adventureId) {
             return res.status(400).json({ error: 'Character ID and Adventure ID are required' });
+        }
+        const characterCheck = await models_1.CharacterVampire.findByPk(characterId, { attributes: ['id', 'userId', 'isNpc'] });
+        if (!characterCheck) {
+            return res.status(404).json({ error: 'Character not found' });
+        }
+        if (!(0, authMiddleware_1.isAuthorizedForCharacter)(req, characterCheck)) {
+            return res.status(403).json({ error: 'Acesso negado: este personagem não pertence ao seu usuário.' });
         }
         const adventure = await models_1.DefinitionStoryAdventure.findByPk(adventureId);
         if (!adventure) {
@@ -293,6 +308,9 @@ const processChoice = async (req, res) => {
         });
         if (!character) {
             return res.status(404).json({ error: 'Character not found' });
+        }
+        if (!(0, authMiddleware_1.isAuthorizedForCharacter)(req, character)) {
+            return res.status(403).json({ error: 'Acesso negado: este personagem não pertence ao seu usuário.' });
         }
         // Validação de requisitos de preparação (Dinheiro e Equipamento)
         if (choice.requiredMoney && choice.requiredMoney > 0) {

@@ -40,13 +40,29 @@ export const authMiddleware = (req: AuthenticatedRequest, res: Response, next: N
 export const requireRole = (...allowedRoles: string[]) => {
   return (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
     if (!req.userRole || !allowedRoles.includes(req.userRole)) {
-      return res.status(403).json({ 
-        error: "Acesso negado: você não possui permissão para acessar este recurso.",
-        requiredRoles: allowedRoles,
-        currentRole: req.userRole || null
+      return res.status(403).json({
+        error: "Acesso negado: você não possui permissão para acessar este recurso."
       });
     }
     return next();
   };
 };
+
+export function isNarratorOrAdmin(req: AuthenticatedRequest): boolean {
+  return req.userRole === "MESTRE" || req.userRole === "ADMIN";
+}
+
+export function isAuthorizedForCharacter(
+  req: AuthenticatedRequest,
+  character: { userId?: string | null; isNpc?: boolean },
+  allowNpcRead = false
+): boolean {
+  if (isNarratorOrAdmin(req)) {
+    return true;
+  }
+  if (allowNpcRead && character.isNpc) {
+    return true;
+  }
+  return Boolean(req.userId && character.userId && character.userId === req.userId);
+}
 

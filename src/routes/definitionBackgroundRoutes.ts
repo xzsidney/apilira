@@ -6,17 +6,17 @@ import {
   updateDefinitionBackground,
   deleteDefinitionBackground
 } from '../controllers/definitionBackgroundController';
-import { authMiddleware } from '../middlewares/authMiddleware';
+import { authMiddleware, requireRole } from '../middlewares/authMiddleware';
 
 const router = Router();
 
 // Todas as rotas exigem autenticação
 router.use(authMiddleware);
 
-router.post('/', createDefinitionBackground);
+router.post('/', requireRole('MESTRE', 'ADMIN'), createDefinitionBackground);
 router.get('/', getAllDefinitionBackgrounds);
 router.get('/:id', getDefinitionBackgroundById);
-router.put('/:id', updateDefinitionBackground);
-router.delete('/:id', deleteDefinitionBackground);
+router.put('/:id', requireRole('MESTRE', 'ADMIN'), updateDefinitionBackground);
+router.delete('/:id', requireRole('MESTRE', 'ADMIN'), deleteDefinitionBackground);
 
 export default router;
