@@ -13,9 +13,14 @@ import {
  */
 
 const MEDIA = {
-  BG_SCENE: '/uploads/stories/d4f7cc76-f434-4627-b1f3-979860fa0645.jpg',
-  NPC_1: '/uploads/stories/25fe6cfc-4ab7-4554-a4c6-4ab95768388f.png',
-  NPC_2: '/uploads/stories/5767f5f0-1b64-4830-9756-b63cd18916df.png',
+  BG_BECO: '/uploads/stories/bela_vista_assets/cena_01_beco_bela_vista.jpg',
+  BG_DELEGACIA: '/uploads/stories/bela_vista_assets/cena_02_fundos_delegacia.jpg',
+  BG_CENTRO: '/uploads/stories/bela_vista_assets/cena_03_centro_velho_apagao.jpg',
+  BG_GALPAO: '/uploads/stories/bela_vista_assets/cena_04_galpao_cirurgiao.jpg',
+  NPC_FLANELINHA: '/uploads/stories/bela_vista_assets/npc_01_flanelinha.jpg',
+  NPC_PAULO: '/uploads/stories/bela_vista_assets/npc_02_inspetor_paulo.jpg',
+  NPC_GAROTO: '/uploads/stories/bela_vista_assets/npc_03_garoto_enigmatico.jpg',
+  NPC_RENATO: '/uploads/stories/bela_vista_assets/npc_04_dr_renato.jpg',
 };
 
 const THEME_CANDIDATES = {
@@ -84,7 +89,7 @@ async function seedBelaVistaChronicle() {
     title: 'Bisturi nas Sombras: O Caso da Bela Vista',
     description:
       '21h15, garoa ácida na Bela Vista. Dois corpos foram encontrados drenados e sem órgãos em um beco isolado. Entre o perímetro policial dos Alencar, o pendrive na delegacia e o apagão do Centro Velho, descubra quem está por trás do crime antes que o sol nasça.',
-    coverImageUrl: MEDIA.BG_SCENE,
+    coverImageUrl: MEDIA.BG_BECO,
     firstNodeId: null,
     maxCompletions: null,
   });
@@ -93,7 +98,7 @@ async function seedBelaVistaChronicle() {
   await upsertById(DefinitionStoryNode, NODES.N09_END_A, {
     adventureId: ADV_ID,
     speakerName: 'NARRADOR',
-    backgroundImageUrl: MEDIA.BG_SCENE,
+    backgroundImageUrl: MEDIA.BG_GALPAO,
     rightCharacterImageUrl: null,
     themeId: THEMES.DIALOGUE_ROOM,
     isEnding: true,
@@ -104,8 +109,8 @@ async function seedBelaVistaChronicle() {
   await upsertById(DefinitionStoryNode, NODES.N10_END_B, {
     adventureId: ADV_ID,
     speakerName: 'DR. RENATO MAGALHÃES',
-    backgroundImageUrl: MEDIA.BG_SCENE,
-    rightCharacterImageUrl: MEDIA.NPC_2,
+    backgroundImageUrl: MEDIA.BG_GALPAO,
+    rightCharacterImageUrl: MEDIA.NPC_RENATO,
     themeId: THEMES.DIALOGUE_ROOM,
     isEnding: true,
     narrativeText:
@@ -115,7 +120,7 @@ async function seedBelaVistaChronicle() {
   await upsertById(DefinitionStoryNode, NODES.N11_END_C, {
     adventureId: ADV_ID,
     speakerName: 'NARRADOR',
-    backgroundImageUrl: MEDIA.BG_SCENE,
+    backgroundImageUrl: MEDIA.BG_GALPAO,
     rightCharacterImageUrl: null,
     themeId: THEMES.COMBAT_BRAWL,
     isEnding: true,
@@ -126,7 +131,7 @@ async function seedBelaVistaChronicle() {
   await upsertById(DefinitionStoryNode, NODES.N12_END_D, {
     adventureId: ADV_ID,
     speakerName: 'NARRADOR',
-    backgroundImageUrl: MEDIA.BG_SCENE,
+    backgroundImageUrl: MEDIA.BG_CENTRO,
     rightCharacterImageUrl: null,
     themeId: THEMES.STEALTH_SEWER,
     isEnding: true,
@@ -137,8 +142,8 @@ async function seedBelaVistaChronicle() {
   await upsertById(DefinitionStoryNode, NODES.N08_GALPAO, {
     adventureId: ADV_ID,
     speakerName: 'DR. RENATO MAGALHÃES',
-    backgroundImageUrl: MEDIA.BG_SCENE,
-    rightCharacterImageUrl: MEDIA.NPC_2,
+    backgroundImageUrl: MEDIA.BG_GALPAO,
+    rightCharacterImageUrl: MEDIA.NPC_RENATO,
     themeId: THEMES.COMBAT_BRAWL,
     isEnding: false,
     narrativeText:
@@ -148,8 +153,8 @@ async function seedBelaVistaChronicle() {
   await upsertById(DefinitionStoryNode, NODES.N07_GAROTO, {
     adventureId: ADV_ID,
     speakerName: 'GAROTO ENIGMÁTICO',
-    backgroundImageUrl: MEDIA.BG_SCENE,
-    rightCharacterImageUrl: MEDIA.NPC_2,
+    backgroundImageUrl: MEDIA.BG_CENTRO,
+    rightCharacterImageUrl: MEDIA.NPC_GAROTO,
     themeId: THEMES.STEALTH_SEWER,
     isEnding: false,
     narrativeText:
@@ -159,7 +164,7 @@ async function seedBelaVistaChronicle() {
   await upsertById(DefinitionStoryNode, NODES.N06_IML_TWIST, {
     adventureId: ADV_ID,
     speakerName: 'NARRADOR',
-    backgroundImageUrl: MEDIA.BG_SCENE,
+    backgroundImageUrl: MEDIA.BG_DELEGACIA,
     rightCharacterImageUrl: null,
     themeId: THEMES.INVESTIGATION_ROOM,
     isEnding: false,
@@ -170,8 +175,8 @@ async function seedBelaVistaChronicle() {
   await upsertById(DefinitionStoryNode, NODES.N05_DELEGACIA, {
     adventureId: ADV_ID,
     speakerName: 'INSPETOR PAULO CUNHA',
-    backgroundImageUrl: MEDIA.BG_SCENE,
-    rightCharacterImageUrl: MEDIA.NPC_1,
+    backgroundImageUrl: MEDIA.BG_DELEGACIA,
+    rightCharacterImageUrl: MEDIA.NPC_PAULO,
     themeId: THEMES.DIALOGUE_ROOM,
     isEnding: false,
     narrativeText:
@@ -181,7 +186,7 @@ async function seedBelaVistaChronicle() {
   await upsertById(DefinitionStoryNode, NODES.N04_CAMERA, {
     adventureId: ADV_ID,
     speakerName: 'NARRADOR',
-    backgroundImageUrl: MEDIA.BG_SCENE,
+    backgroundImageUrl: MEDIA.BG_BECO,
     rightCharacterImageUrl: null,
     themeId: THEMES.INVESTIGATION_CORRIDOR,
     isEnding: false,
@@ -192,8 +197,8 @@ async function seedBelaVistaChronicle() {
   await upsertById(DefinitionStoryNode, NODES.N03_POLICIAL, {
     adventureId: ADV_ID,
     speakerName: 'POLICIAL DE PLANTÃO',
-    backgroundImageUrl: MEDIA.BG_SCENE,
-    rightCharacterImageUrl: MEDIA.NPC_1,
+    backgroundImageUrl: MEDIA.BG_BECO,
+    rightCharacterImageUrl: MEDIA.NPC_PAULO,
     themeId: THEMES.DIALOGUE_ALLEY,
     isEnding: false,
     narrativeText:
@@ -203,8 +208,8 @@ async function seedBelaVistaChronicle() {
   await upsertById(DefinitionStoryNode, NODES.N02_FLANELINHA, {
     adventureId: ADV_ID,
     speakerName: 'FLANELINHA DA BANCA',
-    backgroundImageUrl: MEDIA.BG_SCENE,
-    rightCharacterImageUrl: MEDIA.NPC_1,
+    backgroundImageUrl: MEDIA.BG_BECO,
+    rightCharacterImageUrl: MEDIA.NPC_FLANELINHA,
     themeId: THEMES.DIALOGUE_ALLEY,
     isEnding: false,
     narrativeText:
@@ -214,7 +219,7 @@ async function seedBelaVistaChronicle() {
   await upsertById(DefinitionStoryNode, NODES.N01_OPENING, {
     adventureId: ADV_ID,
     speakerName: 'NARRADOR',
-    backgroundImageUrl: MEDIA.BG_SCENE,
+    backgroundImageUrl: MEDIA.BG_BECO,
     rightCharacterImageUrl: null,
     themeId: THEMES.DIALOGUE_ALLEY,
     isEnding: false,

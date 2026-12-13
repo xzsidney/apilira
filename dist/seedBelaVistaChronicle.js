@@ -7,9 +7,14 @@ const models_1 = require("./models");
  * (adaptada do simulado em outros/simulado para o palco Visual Novel em 4 camadas).
  */
 const MEDIA = {
-    BG_SCENE: '/uploads/stories/d4f7cc76-f434-4627-b1f3-979860fa0645.jpg',
-    NPC_1: '/uploads/stories/25fe6cfc-4ab7-4554-a4c6-4ab95768388f.png',
-    NPC_2: '/uploads/stories/5767f5f0-1b64-4830-9756-b63cd18916df.png',
+    BG_BECO: '/uploads/stories/bela_vista_assets/cena_01_beco_bela_vista.jpg',
+    BG_DELEGACIA: '/uploads/stories/bela_vista_assets/cena_02_fundos_delegacia.jpg',
+    BG_CENTRO: '/uploads/stories/bela_vista_assets/cena_03_centro_velho_apagao.jpg',
+    BG_GALPAO: '/uploads/stories/bela_vista_assets/cena_04_galpao_cirurgiao.jpg',
+    NPC_FLANELINHA: '/uploads/stories/bela_vista_assets/npc_01_flanelinha.jpg',
+    NPC_PAULO: '/uploads/stories/bela_vista_assets/npc_02_inspetor_paulo.jpg',
+    NPC_GAROTO: '/uploads/stories/bela_vista_assets/npc_03_garoto_enigmatico.jpg',
+    NPC_RENATO: '/uploads/stories/bela_vista_assets/npc_04_dr_renato.jpg',
 };
 const THEME_CANDIDATES = {
     DIALOGUE_ALLEY: '5527e86f-879f-482e-b819-20e75dc3229b',
@@ -61,7 +66,7 @@ async function seedBelaVistaChronicle() {
     await upsertById(models_1.DefinitionStoryAdventure, ADV_ID, {
         title: 'Bisturi nas Sombras: O Caso da Bela Vista',
         description: '21h15, garoa ácida na Bela Vista. Dois corpos foram encontrados drenados e sem órgãos em um beco isolado. Entre o perímetro policial dos Alencar, o pendrive na delegacia e o apagão do Centro Velho, descubra quem está por trás do crime antes que o sol nasça.',
-        coverImageUrl: MEDIA.BG_SCENE,
+        coverImageUrl: MEDIA.BG_BECO,
         firstNodeId: null,
         maxCompletions: null,
     });
@@ -69,7 +74,7 @@ async function seedBelaVistaChronicle() {
     await upsertById(models_1.DefinitionStoryNode, NODES.N09_END_A, {
         adventureId: ADV_ID,
         speakerName: 'NARRADOR',
-        backgroundImageUrl: MEDIA.BG_SCENE,
+        backgroundImageUrl: MEDIA.BG_GALPAO,
         rightCharacterImageUrl: null,
         themeId: THEMES.DIALOGUE_ROOM,
         isEnding: true,
@@ -78,8 +83,8 @@ async function seedBelaVistaChronicle() {
     await upsertById(models_1.DefinitionStoryNode, NODES.N10_END_B, {
         adventureId: ADV_ID,
         speakerName: 'DR. RENATO MAGALHÃES',
-        backgroundImageUrl: MEDIA.BG_SCENE,
-        rightCharacterImageUrl: MEDIA.NPC_2,
+        backgroundImageUrl: MEDIA.BG_GALPAO,
+        rightCharacterImageUrl: MEDIA.NPC_RENATO,
         themeId: THEMES.DIALOGUE_ROOM,
         isEnding: true,
         narrativeText: 'Encurralado contra a bancada de bisturis, **Dr. Renato Magalhães** larga o aço trêmulo diante da sua pressão implacável.\n\nVocê não o entrega à polícia. Em vez disso, sela um acordo sombrio: ele passa a operar **exclusivamente nas sombras** sob seu controle — fornecendo bolsas de sangue limpas, silêncio cirúrgico e alavanca política contra o **Édito do Sangue Limpo**. Você sai antes das 06:00 com um novo peão valioso no tabuleiro de Nocturna.',
@@ -87,7 +92,7 @@ async function seedBelaVistaChronicle() {
     await upsertById(models_1.DefinitionStoryNode, NODES.N11_END_C, {
         adventureId: ADV_ID,
         speakerName: 'NARRADOR',
-        backgroundImageUrl: MEDIA.BG_SCENE,
+        backgroundImageUrl: MEDIA.BG_GALPAO,
         rightCharacterImageUrl: null,
         themeId: THEMES.COMBAT_BRAWL,
         isEnding: true,
@@ -96,7 +101,7 @@ async function seedBelaVistaChronicle() {
     await upsertById(models_1.DefinitionStoryNode, NODES.N12_END_D, {
         adventureId: ADV_ID,
         speakerName: 'NARRADOR',
-        backgroundImageUrl: MEDIA.BG_SCENE,
+        backgroundImageUrl: MEDIA.BG_CENTRO,
         rightCharacterImageUrl: null,
         themeId: THEMES.STEALTH_SEWER,
         isEnding: true,
@@ -105,8 +110,8 @@ async function seedBelaVistaChronicle() {
     await upsertById(models_1.DefinitionStoryNode, NODES.N08_GALPAO, {
         adventureId: ADV_ID,
         speakerName: 'DR. RENATO MAGALHÃES',
-        backgroundImageUrl: MEDIA.BG_SCENE,
-        rightCharacterImageUrl: MEDIA.NPC_2,
+        backgroundImageUrl: MEDIA.BG_GALPAO,
+        rightCharacterImageUrl: MEDIA.NPC_RENATO,
         themeId: THEMES.COMBAT_BRAWL,
         isEnding: false,
         narrativeText: 'Pela fresta estreita da janela do galpão improvisado, você confirma o alvo: **Dr. Renato Magalhães** está sozinho, suando frio, agitado e limpando instrumentos cirúrgicos ao lado de uma caixa térmica velha.\n\nO horizonte já começa a clarear atrás dos prédios — são **05:15 da manhã** e o **amanhecer (06:00)** se aproxima rápido. Você tem uma única janela de ação antes do sol nascer. O que você faz?',
@@ -114,8 +119,8 @@ async function seedBelaVistaChronicle() {
     await upsertById(models_1.DefinitionStoryNode, NODES.N07_GAROTO, {
         adventureId: ADV_ID,
         speakerName: 'GAROTO ENIGMÁTICO',
-        backgroundImageUrl: MEDIA.BG_SCENE,
-        rightCharacterImageUrl: MEDIA.NPC_2,
+        backgroundImageUrl: MEDIA.BG_CENTRO,
+        rightCharacterImageUrl: MEDIA.NPC_GAROTO,
         themeId: THEMES.STEALTH_SEWER,
         isEnding: false,
         narrativeText: 'Ao cortar caminho pelo **Centro Velho** sob o apagão parcial, um garoto em roupas largas surge na esquina com uma estática estranha vibrando no ar. Ele observa você de cima a baixo com um sorriso irônico:\n\n"Todo mundo caçando monstros na Bela Vista... quando o açougueiro é de **carne e osso**. O galpão fica logo ali na divisa. Vai ter coragem de sujar as mãos ou vai fugir antes do sol?"\n\nA **Fome** arranha sua garganta diante da provocação.',
@@ -123,7 +128,7 @@ async function seedBelaVistaChronicle() {
     await upsertById(models_1.DefinitionStoryNode, NODES.N06_IML_TWIST, {
         adventureId: ADV_ID,
         speakerName: 'NARRADOR',
-        backgroundImageUrl: MEDIA.BG_SCENE,
+        backgroundImageUrl: MEDIA.BG_DELEGACIA,
         rightCharacterImageUrl: null,
         themeId: THEMES.INVESTIGATION_ROOM,
         isEnding: false,
@@ -132,8 +137,8 @@ async function seedBelaVistaChronicle() {
     await upsertById(models_1.DefinitionStoryNode, NODES.N05_DELEGACIA, {
         adventureId: ADV_ID,
         speakerName: 'INSPETOR PAULO CUNHA',
-        backgroundImageUrl: MEDIA.BG_SCENE,
-        rightCharacterImageUrl: MEDIA.NPC_1,
+        backgroundImageUrl: MEDIA.BG_DELEGACIA,
+        rightCharacterImageUrl: MEDIA.NPC_PAULO,
         themeId: THEMES.DIALOGUE_ROOM,
         isEnding: false,
         narrativeText: 'No saguão da **Delegacia da Bela Vista**, dois policiais curiosos quase estragam sua abordagem. Recuando para o ponto cego da porta de serviço nos fundos, você espera sob a garoa até **Inspetor Paulo Cunha** sair acendendo um cigarro, tenso:\n\n"Fala rápido. Aqueles dois tiras estão de orelha em pé por causa do caso da Bela Vista. O que você quer daquela **câmera** antes que chegue no **Ricardo Alencar**?"',
@@ -141,7 +146,7 @@ async function seedBelaVistaChronicle() {
     await upsertById(models_1.DefinitionStoryNode, NODES.N04_CAMERA, {
         adventureId: ADV_ID,
         speakerName: 'NARRADOR',
-        backgroundImageUrl: MEDIA.BG_SCENE,
+        backgroundImageUrl: MEDIA.BG_BECO,
         rightCharacterImageUrl: null,
         themeId: THEMES.INVESTIGATION_CORRIDOR,
         isEnding: false,
@@ -150,8 +155,8 @@ async function seedBelaVistaChronicle() {
     await upsertById(models_1.DefinitionStoryNode, NODES.N03_POLICIAL, {
         adventureId: ADV_ID,
         speakerName: 'POLICIAL DE PLANTÃO',
-        backgroundImageUrl: MEDIA.BG_SCENE,
-        rightCharacterImageUrl: MEDIA.NPC_1,
+        backgroundImageUrl: MEDIA.BG_BECO,
+        rightCharacterImageUrl: MEDIA.NPC_PAULO,
         themeId: THEMES.DIALOGUE_ALLEY,
         isEnding: false,
         narrativeText: 'O facho forte de uma lanterna corta a neblina e atinge seu rosto perto da fita zebrada. Um **policial do perímetro** estreita os olhos com a mão próxima ao coldre:\n\n"Ei, cidadão! A área aqui tá isolada por duplo homicídio. O que você tá fazendo rondando os fundos desse beco a essa hora?"',
@@ -159,8 +164,8 @@ async function seedBelaVistaChronicle() {
     await upsertById(models_1.DefinitionStoryNode, NODES.N02_FLANELINHA, {
         adventureId: ADV_ID,
         speakerName: 'FLANELINHA DA BANCA',
-        backgroundImageUrl: MEDIA.BG_SCENE,
-        rightCharacterImageUrl: MEDIA.NPC_1,
+        backgroundImageUrl: MEDIA.BG_BECO,
+        rightCharacterImageUrl: MEDIA.NPC_FLANELINHA,
         themeId: THEMES.DIALOGUE_ALLEY,
         isEnding: false,
         narrativeText: 'Você desliza para a sombra da banca de jornal fechada. O **flanelinha** treme sob o toldo, olhando de soslaio para as viaturas:\n\n"Chefia, não vou mentir... eu **não vi ninguém saindo correndo** daquele beco. Antes das sirenes, passaram umas pessoas normais na calçada — só uma **mulher de preto** parou dois segundos e me deu vintão. Foi tudo silencioso demais."',
@@ -168,7 +173,7 @@ async function seedBelaVistaChronicle() {
     await upsertById(models_1.DefinitionStoryNode, NODES.N01_OPENING, {
         adventureId: ADV_ID,
         speakerName: 'NARRADOR',
-        backgroundImageUrl: MEDIA.BG_SCENE,
+        backgroundImageUrl: MEDIA.BG_BECO,
         rightCharacterImageUrl: null,
         themeId: THEMES.DIALOGUE_ALLEY,
         isEnding: false,
