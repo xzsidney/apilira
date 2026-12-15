@@ -8,9 +8,10 @@ export interface DefinitionStoryAdventureAttributes {
   userId?: string;
   firstNodeId?: string; // Optional initially as it may need to be linked after the node is created
   maxCompletions?: number | null;
+  exclusiveGroup?: string | null;
 }
 
-export interface DefinitionStoryAdventureCreationAttributes extends Optional<DefinitionStoryAdventureAttributes, 'id' | 'firstNodeId' | 'maxCompletions' | 'userId'> {}
+export interface DefinitionStoryAdventureCreationAttributes extends Optional<DefinitionStoryAdventureAttributes, 'id' | 'firstNodeId' | 'maxCompletions' | 'exclusiveGroup' | 'userId'> {}
 
 class DefinitionStoryAdventure extends Model<DefinitionStoryAdventureAttributes, DefinitionStoryAdventureCreationAttributes> implements DefinitionStoryAdventureAttributes {
   declare id: string;
@@ -19,6 +20,7 @@ class DefinitionStoryAdventure extends Model<DefinitionStoryAdventureAttributes,
   declare userId?: string;
   declare firstNodeId?: string;
   declare maxCompletions: number | null;
+  declare exclusiveGroup: string | null;
 }
 
 DefinitionStoryAdventure.init(
@@ -49,12 +51,18 @@ DefinitionStoryAdventure.init(
       type: DataTypes.INTEGER,
       allowNull: true,
       defaultValue: null,
+    },
+    exclusiveGroup: {
+      type: DataTypes.STRING(100),
+      allowNull: true,
+      defaultValue: null,
     }
   },
   {
     sequelize,
     modelName: 'DefinitionStoryAdventure',
     tableName: 'definition_story_adventures',
+    freezeTableName: true,
     timestamps: true,
   }
 );

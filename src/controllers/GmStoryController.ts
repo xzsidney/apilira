@@ -22,6 +22,12 @@ import {
 
 // ==================== AVENTURAS ====================
 
+function normalizeExclusiveGroup(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed.slice(0, 100) : null;
+}
+
 export const listAdventures = async (req: AuthenticatedRequest, res: Response) => {
   try {
     const userId = req.userId;
@@ -89,7 +95,7 @@ export const getAdventureDetail = async (req: AuthenticatedRequest, res: Respons
 
 export const createAdventure = async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { title, description, maxCompletions } = req.body;
+    const { title, description, maxCompletions, exclusiveGroup } = req.body;
     const userId = req.userId;
 
     if (!title) {
@@ -100,6 +106,7 @@ export const createAdventure = async (req: AuthenticatedRequest, res: Response) 
       title,
       description: description || "",
       maxCompletions: maxCompletions !== undefined && maxCompletions !== "" && maxCompletions !== null ? parseInt(maxCompletions, 10) : null,
+      exclusiveGroup: normalizeExclusiveGroup(exclusiveGroup),
       userId
     });
 
@@ -113,7 +120,7 @@ export const createAdventure = async (req: AuthenticatedRequest, res: Response) 
 export const updateAdventure = async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { id } = req.params;
-    const { title, description, firstNodeId, maxCompletions } = req.body;
+    const { title, description, firstNodeId, maxCompletions, exclusiveGroup } = req.body;
     const userId = req.userId;
     const isLeadMaster = userId === "37339df8-b042-458d-8d9c-d15cf18adbd8" || req.userRole === "ADMIN";
 
@@ -129,6 +136,9 @@ export const updateAdventure = async (req: AuthenticatedRequest, res: Response) 
     adventure.description = description ?? adventure.description;
     adventure.firstNodeId = firstNodeId !== undefined ? firstNodeId : adventure.firstNodeId;
     adventure.maxCompletions = maxCompletions !== undefined ? (maxCompletions !== "" && maxCompletions !== null ? parseInt(maxCompletions, 10) : null) : adventure.maxCompletions;
+    if (exclusiveGroup !== undefined) {
+      adventure.exclusiveGroup = normalizeExclusiveGroup(exclusiveGroup);
+    }
 
     await adventure.save();
     return res.status(200).json(adventure);

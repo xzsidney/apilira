@@ -82,6 +82,58 @@ async function resolveAndEnrichNode(node: DefinitionStoryNode): Promise<{
   };
 }
 
+async function findExclusiveGroupConflict(
+  characterId: string,
+  adventure: DefinitionStoryAdventure,
+): Promise<{ conflictingAdventureId: string; conflictingAdventureTitle: string } | null> {
+  const group = adventure.exclusiveGroup?.trim();
+  if (!group) {
+    return null;
+  }
+
+  const siblings = await DefinitionStoryAdventure.findAll({
+    where: {
+      exclusiveGroup: group,
+      id: { [Op.ne]: adventure.id },
+    },
+    attributes: ['id', 'title'],
+  });
+
+  if (siblings.length === 0) {
+    return null;
+  }
+
+  const siblingIds = siblings.map((s) => s.id);
+  const siblingTitleMap = new Map(siblings.map((s) => [String(s.id), s.title]));
+
+  const [existingProgress, existingCompletion] = await Promise.all([
+    CharacterStoryProgress.findOne({
+      where: { characterId, adventureId: { [Op.in]: siblingIds } },
+      attributes: ['adventureId'],
+    }),
+    CharacterActivityLog.findOne({
+      where: {
+        characterId,
+        activityType: 'STORY_ADVENTURE',
+        referenceId: { [Op.in]: siblingIds },
+      },
+      attributes: ['referenceId'],
+    }),
+  ]);
+
+  const conflictId =
+    existingProgress?.adventureId ?? existingCompletion?.referenceId ?? null;
+
+  if (!conflictId) {
+    return null;
+  }
+
+  return {
+    conflictingAdventureId: String(conflictId),
+    conflictingAdventureTitle: siblingTitleMap.get(String(conflictId)) || 'outra crônica deste arco',
+  };
+}
+
 export const listStoryThemes = async (_req: Request, res: Response) => {
   try {
     const themes = await DefinitionStoryTheme.findAll({
@@ -149,17 +201,37 @@ export const listAdventures = async (req: Request, res: Response) => {
       }
     }
 
+    const chosenByGroup = new Map<string, { id: string; title: string }>();
+    if (characterId && typeof characterId === 'string') {
+      for (const adv of adventures) {
+        const group = adv.exclusiveGroup?.trim();
+        if (!group) continue;
+        const advId = String(adv.id);
+        const hasStarted = progressMap.has(advId) || (completionMap.get(advId) || 0) > 0;
+        if (hasStarted && !chosenByGroup.has(group)) {
+          chosenByGroup.set(group, { id: advId, title: adv.title });
+        }
+      }
+    }
+
     const enrichedAdventures = adventures.map((adv) => {
       const advJson: any = adv.toJSON();
+      const group = adv.exclusiveGroup?.trim() || null;
+      advJson.exclusiveGroup = group;
       advJson.totalNodes = nodeCountMap.get(String(adv.id)) || 0;
 
       if (characterId && typeof characterId === 'string') {
         const currentNodeId = progressMap.get(String(adv.id)) || null;
         const completionCount = completionMap.get(String(adv.id)) || 0;
+        const chosen = group ? chosenByGroup.get(group) : undefined;
+        const lockedByExclusiveGroup = Boolean(chosen && chosen.id !== String(adv.id));
+
         advJson.hasActiveProgress = currentNodeId !== null;
         advJson.currentNodeId = currentNodeId;
         advJson.completionCount = completionCount;
         advJson.isCompleted = completionCount > 0;
+        advJson.lockedByExclusiveGroup = lockedByExclusiveGroup;
+        advJson.exclusiveConflictTitle = lockedByExclusiveGroup ? chosen!.title : null;
       }
 
       return advJson;
@@ -222,6 +294,13 @@ export const getCharacterProgress = async (req: Request, res: Response) => {
     });
 
     if (!progress) {
+      const conflict = await findExclusiveGroupConflict(characterId, adventure);
+      if (conflict) {
+        return res.status(403).json({
+          error: `Crônica bloqueada: seu personagem já escolheu "${conflict.conflictingAdventureTitle}".`,
+        });
+      }
+
       // Check max completions before starting a new run
       if (adventure.maxCompletions !== null && adventure.maxCompletions > 0) {
         const completions = await CharacterService.getCompletionCount(characterId, 'STORY_ADVENTURE', adventureId);
@@ -309,15 +388,21 @@ export const resetAdventure = async (req: Request, res: Response) => {
       where: { characterId, adventureId }
     });
 
-    if (progress) {
-      progress.currentNodeId = startingNodeId;
-      await progress.save();
-    } else {
+    if (!progress) {
+      const conflict = await findExclusiveGroupConflict(characterId, adventure);
+      if (conflict) {
+        return res.status(403).json({
+          error: `Crônica bloqueada: seu personagem já escolheu "${conflict.conflictingAdventureTitle}".`,
+        });
+      }
       progress = await CharacterStoryProgress.create({
         characterId,
         adventureId,
         currentNodeId: startingNodeId
       } as any);
+    } else {
+      progress.currentNodeId = startingNodeId;
+      await progress.save();
     }
 
     const currentNode = await DefinitionStoryNode.findByPk(startingNodeId, {
